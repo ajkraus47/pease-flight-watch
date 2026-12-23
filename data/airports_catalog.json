@@ -1,0 +1,836 @@
+{
+  "Portsmouth, NH (Pease)": {
+    "code": "KPSM",
+    "short_name": "Pease (KPSM)",
+    "city": "Portsmouth, NH",
+    "country": "USA",
+    "region": "New England",
+    "kind": "Joint Civil-Military",
+    "lat": 43.0779,
+    "lon": -70.8233
+  },
+  "Albany International, NY (ALB)": {
+    "code": "KALB",
+    "short_name": "Albany (ALB)",
+    "city": "Albany, NY",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "International Airport",
+    "lat": 42.7483,
+    "lon": -73.8017
+  },
+  "Atlanta, GA (DeKalb–Peachtree Airport, PDK)": {
+    "code": "KPDK",
+    "short_name": "Atlanta PDK",
+    "city": "Atlanta, GA",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 33.8756,
+    "lon": -84.3020
+  },
+  "Atlanta, GA (DeKalb–Peachtree Airport)": {
+    "code": "KPDK",
+    "short_name": "Atlanta PDK",
+    "city": "Atlanta, GA",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 33.8756,
+    "lon": -84.3020
+  },
+  "Belfast Municipal Airport, ME (KBST)": {
+    "code": "KBST",
+    "short_name": "Belfast (BST)",
+    "city": "Belfast, ME",
+    "country": "USA",
+    "region": "New England",
+    "kind": "Regional / GA",
+    "lat": 44.4093,
+    "lon": -69.0114
+  },
+  "Broomfield, CO (Rocky Mountain Metropolitan Airport, BJC)": {
+    "code": "KBJC",
+    "short_name": "Broomfield (BJC)",
+    "city": "Broomfield, CO",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 39.9088,
+    "lon": -105.1172
+  },
+  "Detroit Metropolitan Wayne County Airport, MI (DTW)": {
+    "code": "KDTW",
+    "short_name": "Detroit (DTW)",
+    "city": "Detroit, MI",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "International Airport",
+    "lat": 42.2124,
+    "lon": -83.3534
+  },
+  "El Paso, TX": {
+    "code": "KELP",
+    "short_name": "El Paso (ELP)",
+    "city": "El Paso, TX",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "International Airport",
+    "lat": 31.8072,
+    "lon": -106.3776
+  },
+  "El Paso, TX (El Paso International Airport)": {
+    "code": "KELP",
+    "short_name": "El Paso (ELP)",
+    "city": "El Paso, TX",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "International Airport",
+    "lat": 31.8072,
+    "lon": -106.3776
+  },
+  "El Paso, TX (Biggs Army Airfield, Fort Bliss)": {
+    "code": "KBIF",
+    "short_name": "Biggs AAF (BIF)",
+    "city": "Fort Bliss, TX",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 31.8495,
+    "lon": -106.3800
+  },
+  "Falmouth, MA (Otis Air National Guard Base)": {
+    "code": "KFMH",
+    "short_name": "Otis ANGB (FMH)",
+    "city": "Falmouth, MA",
+    "country": "USA",
+    "region": "New England",
+    "kind": "Military Base",
+    "lat": 41.6584,
+    "lon": -70.5214
+  },
+  "Farmingdale, NY (Republic Airport)": {
+    "code": "KFRG",
+    "short_name": "Farmingdale (FRG)",
+    "city": "Farmingdale, NY",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 40.7288,
+    "lon": -73.4134
+  },
+  "Fort-de-France, Martinique (Martinique Aimé Césaire International Airport, FDF)": {
+    "code": "TFFF",
+    "short_name": "Martinique (FDF)",
+    "city": "Fort-de-France, Martinique",
+    "country": "Martinique",
+    "region": "Caribbean & Mexico",
+    "kind": "International Airport",
+    "lat": 14.5910,
+    "lon": -61.0032
+  },
+  "Frankfurt-Hahn, Germany": {
+    "code": "EDFH",
+    "short_name": "Frankfurt-Hahn (HHN)",
+    "city": "Hahn, Germany",
+    "country": "Germany",
+    "region": "Europe",
+    "kind": "International Airport",
+    "lat": 49.9487,
+    "lon": 7.2639
+  },
+  "Glasgow Prestwick Airport, Scotland (PIK)": {
+    "code": "EGPK",
+    "short_name": "Prestwick (PIK)",
+    "city": "Prestwick, Scotland",
+    "country": "UK",
+    "region": "Europe",
+    "kind": "International Airport",
+    "lat": 55.5094,
+    "lon": -4.5867
+  },
+  "Goose Bay, Newfoundland and Labrador, Canada (Goose Bay Airport)": {
+    "code": "CYYR",
+    "short_name": "Goose Bay (YYR)",
+    "city": "Goose Bay, NL",
+    "country": "Canada",
+    "region": "Canada",
+    "kind": "Joint Civil-Military",
+    "lat": 53.3192,
+    "lon": -60.4258
+  },
+  "Harrisburg International Airport, PA (MDT / KMDT)": {
+    "code": "KMDT",
+    "short_name": "Harrisburg (MDT)",
+    "city": "Harrisburg, PA",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "International Airport",
+    "lat": 40.1935,
+    "lon": -76.7634
+  },
+  "Islip, NY (Long Island MacArthur Airport)": {
+    "code": "KISP",
+    "short_name": "Islip (ISP)",
+    "city": "Islip, NY",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 40.7952,
+    "lon": -73.1002
+  },
+  "Islip, NY (Long Island MacArthur Airport, ISP)": {
+    "code": "KISP",
+    "short_name": "Islip (ISP)",
+    "city": "Islip, NY",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 40.7952,
+    "lon": -73.1002
+  },
+  "Joint Base Andrews, MD (ADW / KADW)": {
+    "code": "KADW",
+    "short_name": "JB Andrews (ADW)",
+    "city": "Camp Springs, MD",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 38.8108,
+    "lon": -76.8670
+  },
+  "Joint Base Andrews, MD (ADW)": {
+    "code": "KADW",
+    "short_name": "JB Andrews (ADW)",
+    "city": "Camp Springs, MD",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 38.8108,
+    "lon": -76.8670
+  },
+  "Kansas City International, MO (MCI)": {
+    "code": "KMCI",
+    "short_name": "Kansas City (MCI)",
+    "city": "Kansas City, MO",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "International Airport",
+    "lat": 39.2976,
+    "lon": -94.7139
+  },
+  "Keflavík International Airport, Iceland (KEF)": {
+    "code": "BIKF",
+    "short_name": "Keflavík (KEF)",
+    "city": "Keflavík, Iceland",
+    "country": "Iceland",
+    "region": "Europe",
+    "kind": "Joint Civil-Military",
+    "lat": 63.9850,
+    "lon": -22.6056
+  },
+  "Kelly Field, San Antonio, TX": {
+    "code": "KSKF",
+    "short_name": "Kelly Field (SKF)",
+    "city": "San Antonio, TX",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 29.3842,
+    "lon": -98.5811
+  },
+  "Los Angeles, CA": {
+    "code": "KLAX",
+    "short_name": "Los Angeles (LAX)",
+    "city": "Los Angeles, CA",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "International Airport",
+    "lat": 33.9425,
+    "lon": -118.4081
+  },
+  "McGuire Air Force Base, NJ (WRI / KWRI)": {
+    "code": "KWRI",
+    "short_name": "JB McGuire (WRI)",
+    "city": "Wrightstown, NJ",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 40.0156,
+    "lon": -74.5917
+  },
+  "Wrightstown, NJ (McGuire AFB, WRI / KWRI)": {
+    "code": "KWRI",
+    "short_name": "JB McGuire (WRI)",
+    "city": "Wrightstown, NJ",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 40.0156,
+    "lon": -74.5917
+  },
+  "Milwaukee Mitchell International Airport, WI (MKE / KMKE)": {
+    "code": "KMKE",
+    "short_name": "Milwaukee (MKE)",
+    "city": "Milwaukee, WI",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Joint Civil-Military",
+    "lat": 42.9472,
+    "lon": -87.8966
+  },
+  "Montréal–Trudeau, Canada (YUL)": {
+    "code": "CYUL",
+    "short_name": "Montréal (YUL)",
+    "city": "Montréal, QC",
+    "country": "Canada",
+    "region": "Canada",
+    "kind": "International Airport",
+    "lat": 45.4706,
+    "lon": -73.7408
+  },
+  "Napa, CA": {
+    "code": "KAPC",
+    "short_name": "Napa (APC)",
+    "city": "Napa, CA",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 38.2132,
+    "lon": -122.2807
+  },
+  "Naval Air Station Jacksonville, FL (NIP / KNIP)": {
+    "code": "KNIP",
+    "short_name": "NAS Jacksonville (NIP)",
+    "city": "Jacksonville, FL",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 30.2358,
+    "lon": -81.6806
+  },
+  "Naval Air Station North Island, San Diego, CA (NZY)": {
+    "code": "KNZY",
+    "short_name": "NAS North Island (NZY)",
+    "city": "San Diego, CA",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 32.6992,
+    "lon": -117.2153
+  },
+  "Naval Station Rota, Spain (ROZ / LERT)": {
+    "code": "LERT",
+    "short_name": "NS Rota (ROZ)",
+    "city": "Rota, Spain",
+    "country": "Spain",
+    "region": "Europe",
+    "kind": "Military Base",
+    "lat": 36.6452,
+    "lon": -6.3495
+  },
+  "Norfolk, VA (trip origin)": {
+    "code": "KNGU",
+    "short_name": "Norfolk (NGU)",
+    "city": "Norfolk, VA",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 36.9376,
+    "lon": -76.2893
+  },
+  "Naval Station Norfolk, Chambers Field, VA (NGU / KNGU)": {
+    "code": "KNGU",
+    "short_name": "Norfolk (NGU)",
+    "city": "Norfolk, VA",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 36.9376,
+    "lon": -76.2893
+  },
+  "Nuremberg, Germany (Nuremberg Airport)": {
+    "code": "EDDN",
+    "short_name": "Nuremberg (NUE)",
+    "city": "Nuremberg, Germany",
+    "country": "Germany",
+    "region": "Europe",
+    "kind": "International Airport",
+    "lat": 49.4987,
+    "lon": 11.0669
+  },
+  "Ohio (departure airfield disputed)": {
+    "code": "OH?",
+    "short_name": "Ohio (disputed)",
+    "city": "Wayne County, OH (OH22 / BJJ)",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Disputed Airfield",
+    "disputed": true,
+    "dispute_note": "FlightAware lists Stoltzfus Airfield (OH22); Flightradar24 lists Wayne County Airport (KBJJ), 8 nm apart.",
+    "lat": 40.8220,
+    "lon": -81.8250
+  },
+  "Paris, France (Le Bourget Airport)": {
+    "code": "LFPB",
+    "short_name": "Paris Le Bourget (LBG)",
+    "city": "Paris, France",
+    "country": "France",
+    "region": "Europe",
+    "kind": "International Airport",
+    "lat": 48.9694,
+    "lon": 2.4414
+  },
+  "Peterborough, Ontario, Canada (Peterborough Airport)": {
+    "code": "CYPQ",
+    "short_name": "Peterborough (YPQ)",
+    "city": "Peterborough, ON",
+    "country": "Canada",
+    "region": "Canada",
+    "kind": "Regional / GA",
+    "lat": 44.2300,
+    "lon": -78.3633
+  },
+  "Québec City, Canada (Jean Lesage International Airport)": {
+    "code": "CYQB",
+    "short_name": "Québec City (YQB)",
+    "city": "Québec City, QC",
+    "country": "Canada",
+    "region": "Canada",
+    "kind": "International Airport",
+    "lat": 46.7911,
+    "lon": -71.3933
+  },
+  "RAF Brize Norton, England, UK": {
+    "code": "EGVN",
+    "short_name": "RAF Brize Norton (BZZ)",
+    "city": "Oxfordshire, UK",
+    "country": "UK",
+    "region": "Europe",
+    "kind": "Military Base",
+    "lat": 51.7500,
+    "lon": -1.5836
+  },
+  "RAF Mildenhall, England (MHZ / EGUN)": {
+    "code": "EGUN",
+    "short_name": "RAF Mildenhall (MHZ)",
+    "city": "Suffolk, UK",
+    "country": "UK",
+    "region": "Europe",
+    "kind": "Military Base",
+    "lat": 52.3619,
+    "lon": 0.4864
+  },
+  "Ramstein Air Base, Germany (RMS / ETAR)": {
+    "code": "ETAR",
+    "short_name": "Ramstein AB (RMS)",
+    "city": "Ramstein, Germany",
+    "country": "Germany",
+    "region": "Europe",
+    "kind": "Military Base",
+    "lat": 49.4369,
+    "lon": 7.6003
+  },
+  "Ramstein Air Base, Germany": {
+    "code": "ETAR",
+    "short_name": "Ramstein AB (RMS)",
+    "city": "Ramstein, Germany",
+    "country": "Germany",
+    "region": "Europe",
+    "kind": "Military Base",
+    "lat": 49.4369,
+    "lon": 7.6003
+  },
+  "Robert Gray Army Airfield, Killeen, TX": {
+    "code": "KGRK",
+    "short_name": "Robert Gray AAF (GRK)",
+    "city": "Killeen, TX",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 31.0672,
+    "lon": -97.8289
+  },
+  "Simmons Army Airfield, NC (FBG)": {
+    "code": "KFBG",
+    "short_name": "Simmons AAF (FBG)",
+    "city": "Fort Liberty, NC",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 35.1322,
+    "lon": -78.9364
+  },
+  "Spangdahlem Air Base, Germany (ETAD)": {
+    "code": "ETAD",
+    "short_name": "Spangdahlem AB (SPM)",
+    "city": "Spangdahlem, Germany",
+    "country": "Germany",
+    "region": "Europe",
+    "kind": "Military Base",
+    "lat": 49.9727,
+    "lon": 6.6925
+  },
+  "St. Augustine, FL (Northeast Florida Regional Airport)": {
+    "code": "KSGJ",
+    "short_name": "St. Augustine (SGJ)",
+    "city": "St. Augustine, FL",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 29.9593,
+    "lon": -81.3397
+  },
+  "St. John’s International Airport, Newfoundland, Canada (YYT)": {
+    "code": "CYYT",
+    "short_name": "St. John's (YYT)",
+    "city": "St. John's, NL",
+    "country": "Canada",
+    "region": "Canada",
+    "kind": "International Airport",
+    "lat": 47.6186,
+    "lon": -52.7519
+  },
+  "Turners Falls, MA (Turners Falls Airport)": {
+    "code": "0B5",
+    "short_name": "Turners Falls (0B5)",
+    "city": "Turners Falls, MA",
+    "country": "USA",
+    "region": "New England",
+    "kind": "Regional / GA",
+    "lat": 42.5918,
+    "lon": -72.5227
+  },
+  "Washington Dulles International, VA (IAD)": {
+    "code": "KIAD",
+    "short_name": "Washington Dulles (IAD)",
+    "city": "Dulles, VA",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "International Airport",
+    "lat": 38.9445,
+    "lon": -77.4558
+  },
+  "White Plains, NY": {
+    "code": "KHPN",
+    "short_name": "White Plains (HPN)",
+    "city": "White Plains, NY",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 41.0670,
+    "lon": -73.7076
+  },
+  "White Plains, NY (Westchester County Airport)": {
+    "code": "KHPN",
+    "short_name": "White Plains (HPN)",
+    "city": "White Plains, NY",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 41.0670,
+    "lon": -73.7076
+  },
+  "Wilmington, DE (New Castle Airport)": {
+    "code": "KILG",
+    "short_name": "Wilmington (ILG)",
+    "city": "Wilmington, DE",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Joint Civil-Military",
+    "lat": 39.6787,
+    "lon": -75.6065
+  },
+  "Windsor Locks, CT (Bradley International Airport)": {
+    "code": "KBDL",
+    "short_name": "Bradley (BDL)",
+    "city": "Windsor Locks, CT",
+    "country": "USA",
+    "region": "New England",
+    "kind": "Joint Civil-Military",
+    "lat": 41.9389,
+    "lon": -72.6832
+  },
+  "Yuma, AZ": {
+    "code": "KNYL",
+    "short_name": "MCAS Yuma (YUM)",
+    "city": "Yuma, AZ",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Joint Civil-Military",
+    "lat": 32.6566,
+    "lon": -114.6060
+  },
+  "Aberdeen International Airport, Scotland (ABZ)": {
+    "code": "EGPD",
+    "short_name": "Aberdeen (ABZ)",
+    "city": "Aberdeen, Scotland",
+    "country": "UK",
+    "region": "Europe",
+    "kind": "International Airport",
+    "lat": 57.2019,
+    "lon": -2.1978
+  },
+  "Abu Dhabi, United Arab Emirates (Zayed International Airport)": {
+    "code": "OMAA",
+    "short_name": "Abu Dhabi (AUH)",
+    "city": "Abu Dhabi, UAE",
+    "country": "UAE",
+    "region": "Middle East",
+    "kind": "International Airport",
+    "lat": 24.4330,
+    "lon": 54.6511
+  },
+  "Anniston Regional Airport, AL (ANB / KANB)": {
+    "code": "KANB",
+    "short_name": "Anniston (ANB)",
+    "city": "Anniston, AL",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 33.5882,
+    "lon": -85.8581
+  },
+  "Austin, TX (Austin–Bergstrom International Airport)": {
+    "code": "KAUS",
+    "short_name": "Austin (AUS)",
+    "city": "Austin, TX",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "International Airport",
+    "lat": 30.1945,
+    "lon": -97.6699
+  },
+  "Bangor International Airport, ME (BGR)": {
+    "code": "KBGR",
+    "short_name": "Bangor (BGR)",
+    "city": "Bangor, ME",
+    "country": "USA",
+    "region": "New England",
+    "kind": "Joint Civil-Military",
+    "lat": 44.8074,
+    "lon": -68.8281
+  },
+  "Bangor, ME (Bangor International Airport)": {
+    "code": "KBGR",
+    "short_name": "Bangor (BGR)",
+    "city": "Bangor, ME",
+    "country": "USA",
+    "region": "New England",
+    "kind": "Joint Civil-Military",
+    "lat": 44.8074,
+    "lon": -68.8281
+  },
+  "Cabo San Lucas International Airport, Mexico (MMSL)": {
+    "code": "MMSL",
+    "short_name": "Cabo San Lucas (CSL)",
+    "city": "Cabo San Lucas, Mexico",
+    "country": "Mexico",
+    "region": "Caribbean & Mexico",
+    "kind": "International Airport",
+    "lat": 22.9475,
+    "lon": -109.9372
+  },
+  "Charlottetown, Prince Edward Island, Canada (Charlottetown Airport)": {
+    "code": "CYYG",
+    "short_name": "Charlottetown (YYG)",
+    "city": "Charlottetown, PE",
+    "country": "Canada",
+    "region": "Canada",
+    "kind": "Regional / GA",
+    "lat": 46.2900,
+    "lon": -63.1211
+  },
+  "Concord Municipal Airport, NH (CON)": {
+    "code": "KCON",
+    "short_name": "Concord (CON)",
+    "city": "Concord, NH",
+    "country": "USA",
+    "region": "New England",
+    "kind": "Joint Civil-Military",
+    "lat": 43.2027,
+    "lon": -71.5023
+  },
+  "Dover Air Force Base, DE (DOV)": {
+    "code": "KDOV",
+    "short_name": "Dover AFB (DOV)",
+    "city": "Dover, DE",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 39.1295,
+    "lon": -75.4660
+  },
+  "Fayetteville, NC (Pope Army Airfield)": {
+    "code": "KPOB",
+    "short_name": "Pope AAF (POB)",
+    "city": "Fort Liberty, NC",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 35.1709,
+    "lon": -79.0145
+  },
+  "Geneva, Switzerland": {
+    "code": "LSGG",
+    "short_name": "Geneva (GVA)",
+    "city": "Geneva, Switzerland",
+    "country": "Switzerland",
+    "region": "Europe",
+    "kind": "International Airport",
+    "lat": 46.2381,
+    "lon": 6.1089
+  },
+  "Germany (airport disputed)": {
+    "code": "DE?",
+    "short_name": "Germany (disputed)",
+    "city": "Spangdahlem / Bitburg area, DE",
+    "country": "Germany",
+    "region": "Europe",
+    "kind": "Disputed Airfield",
+    "disputed": true,
+    "dispute_note": "Flightradar24 lists Spangdahlem (ETAD) and AirNav Radar lists Bitburg; unresolved per log.",
+    "lat": 49.9590,
+    "lon": 6.6250
+  },
+  "March Air Reserve Base, Riverside, CA (RIV / KRIV)": {
+    "code": "KRIV",
+    "short_name": "March ARB (RIV)",
+    "city": "Riverside, CA",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 33.8807,
+    "lon": -117.2595
+  },
+  "Montréal–Mirabel International Airport, Québec, Canada (YMX)": {
+    "code": "CYMX",
+    "short_name": "Mirabel (YMX)",
+    "city": "Mirabel, QC",
+    "country": "Canada",
+    "region": "Canada",
+    "kind": "International Airport",
+    "lat": 45.6795,
+    "lon": -74.0387
+  },
+  "Nashua, NH (Boire Field, ASH)": {
+    "code": "KASH",
+    "short_name": "Nashua (ASH)",
+    "city": "Nashua, NH",
+    "country": "USA",
+    "region": "New England",
+    "kind": "Regional / GA",
+    "lat": 42.7817,
+    "lon": -71.5148
+  },
+  "Naval Air Station Oceana, Virginia Beach, VA (NTU)": {
+    "code": "KNTU",
+    "short_name": "NAS Oceana (NTU)",
+    "city": "Virginia Beach, VA",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 36.8207,
+    "lon": -76.0335
+  },
+  "New Windsor, NY (New York Stewart International Airport)": {
+    "code": "KSWF",
+    "short_name": "Stewart (SWF)",
+    "city": "New Windsor, NY",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Joint Civil-Military",
+    "lat": 41.5041,
+    "lon": -74.1048
+  },
+  "Offutt AFB, NE (OFF / KOFF)": {
+    "code": "KOFF",
+    "short_name": "Offutt AFB (OFF)",
+    "city": "Bellevue, NE",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 41.1183,
+    "lon": -95.9125
+  },
+  "Providence, RI (Rhode Island T. F. Green International Airport, PVD)": {
+    "code": "KPVD",
+    "short_name": "Providence (PVD)",
+    "city": "Warwick, RI",
+    "country": "USA",
+    "region": "New England",
+    "kind": "International Airport",
+    "lat": 41.7240,
+    "lon": -71.4282
+  },
+  "Pápa Air Base, Hungary": {
+    "code": "LHPA",
+    "short_name": "Pápa AB (LHPA)",
+    "city": "Pápa, Hungary",
+    "country": "Hungary",
+    "region": "Europe",
+    "kind": "Military Base",
+    "lat": 47.3639,
+    "lon": 17.5008
+  },
+  "San Diego, CA (Marine Corps Air Station Miramar)": {
+    "code": "KNKX",
+    "short_name": "MCAS Miramar (NKX)",
+    "city": "San Diego, CA",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 32.8684,
+    "lon": -117.1424
+  },
+  "Seymour Johnson Air Force Base, Goldsboro, NC (GSB / KGSB)": {
+    "code": "KGSB",
+    "short_name": "Seymour Johnson (GSB)",
+    "city": "Goldsboro, NC",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Military Base",
+    "lat": 35.3394,
+    "lon": -77.9606
+  },
+  "Sion Airport, Switzerland (SIR / LSGS)": {
+    "code": "LSGS",
+    "short_name": "Sion (SIR)",
+    "city": "Sion, Switzerland",
+    "country": "Switzerland",
+    "region": "Europe",
+    "kind": "Regional / GA",
+    "lat": 46.2196,
+    "lon": 7.3268
+  },
+  "Sofia, Bulgaria": {
+    "code": "LBSF",
+    "short_name": "Sofia (SOF)",
+    "city": "Sofia, Bulgaria",
+    "country": "Bulgaria",
+    "region": "Europe",
+    "kind": "International Airport",
+    "lat": 42.6952,
+    "lon": 23.4062
+  },
+  "Teterboro, NJ (Teterboro Airport)": {
+    "code": "KTEB",
+    "short_name": "Teterboro (TEB)",
+    "city": "Teterboro, NJ",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 40.8501,
+    "lon": -74.0608
+  },
+  "Venice Municipal Airport, FL (VNC)": {
+    "code": "KVNC",
+    "short_name": "Venice (VNC)",
+    "city": "Venice, FL",
+    "country": "USA",
+    "region": "US Domestic",
+    "kind": "Regional / GA",
+    "lat": 27.0717,
+    "lon": -82.4402
+  }
+}

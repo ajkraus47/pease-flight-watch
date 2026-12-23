@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pease Flight Watch (KPSM) — Interactive Atlas &amp; Log</title>
+  <meta name="description" content="Interactive great-circle route atlas, aircraft hangar, 49-airframe tail registry, Runway 16/34 weather &amp; wind visualizer, callsign decoder, tarmac patterns, and flight log for Portsmouth International Airport at Pease (KPSM)." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%231d5fa7'/%3E%3Cpath d='M16 6 L18 13 L26 17 L26 19 L18 17 L18 23 L21 25 L21 27 L16 25.5 L11 27 L11 25 L14 23 L14 17 L6 19 L6 17 L14 13 Z' fill='%23fff'/%3E%3C/svg%3E" />
+  <!--__HEAD_INJECT__-->
+  <style>
+/*__STYLES_INJECT__*/
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Masthead -->
+    <header class="masthead">
+      <div class="brand-block">
+        <div class="brand-eyebrow">
+          <span class="icao-tag mono">KPSM</span>
+          <span>Portsmouth, New Hampshire · Rwy 16/34 (11,321 ft) · 43°04′40″N 70°49′24″W</span>
+        </div>
+        <h1 class="brand-title">Pease Flight Watch Atlas</h1>
+      </div>
+      <div class="header-actions">
+        <button id="btn-standalone-theme" class="btn btn-sm hidden" type="button">☾ Dark</button>
+        <button id="btn-open-export" class="btn btn-sm" type="button">Import / Export</button>
+        <button id="btn-open-log" class="btn btn-primary btn-sm" type="button">+ Log Visit</button>
+      </div>
+    </header>
+
+    <!-- Primary Tabs -->
+    <nav class="nav-strip" aria-label="Primary views">
+      <div class="tab-list" role="tablist">
+        <button class="tab-btn active" data-tab="map" role="tab" type="button">
+          Route Atlas <span class="tab-count mono" id="tab-count-map">59</span>
+        </button>
+        <button class="tab-btn" data-tab="hangar" role="tab" type="button">
+          Hangar &amp; Tails <span class="tab-count mono" id="tab-count-hangar">26</span>
+        </button>
+        <button class="tab-btn" data-tab="airfield" role="tab" type="button">
+          Runway &amp; Callsigns
+        </button>
+        <button class="tab-btn" data-tab="patterns" role="tab" type="button">
+          Patterns Over Time
+        </button>
+        <button class="tab-btn" data-tab="log" role="tab" type="button">
+          Flight Log <span class="tab-count mono" id="tab-count-log">59</span>
+        </button>
+      </div>
+      <div class="nav-meta mono" id="nav-meta"></div>
+    </nav>
+
+    <!-- Live KPI Strip -->
+    <section class="kpi-strip" id="kpi-strip" aria-label="Summary metrics"></section>
+
+    <!-- VIEW 1: ROUTE ATLAS -->
+    <main id="view-map">
+      <div class="panel" style="margin-bottom:14px;">
+        <div class="panel-head" style="gap:10px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+            <div class="seg-group" aria-label="Map region presets">
+              <button class="seg-btn active" data-map-preset="global" type="button">Global Corridor</button>
+              <button class="seg-btn" data-map-preset="atlantic" type="button">North Atlantic</button>
+              <button class="seg-btn" data-map-preset="north_america" type="button">North America</button>
+              <button class="seg-btn" data-map-preset="new_england" type="button">New England</button>
+            </div>
+            <div class="seg-group" aria-label="Direction filter">
+              <button class="seg-btn active" data-map-dir="all" type="button">All Legs</button>
+              <button class="seg-btn" data-map-dir="inbound" type="button">Inbound</button>
+              <button class="seg-btn" data-map-dir="outbound" type="button">Outbound</button>
+              <button class="seg-btn" data-map-dir="transatlantic" type="button">Transatlantic</button>
+            </div>
+          </div>
+          <input id="map-search" class="input" type="search" placeholder="Filter tail, operator, airfield…" style="width:220px;max-width:100%;" />
+        </div>
+        <div class="panel-body" style="padding:10px 16px;border-bottom:1px solid var(--border);">
+          <div class="chip-row" id="map-cat-chips"></div>
+        </div>
+      </div>
+
+      <div class="atlas-grid">
+        <div class="panel">
+          <div class="map-stage" id="map-stage">
+            <svg id="route-map-svg" class="map-svg" role="img" aria-label="Great-circle flight routes into and out of Pease (KPSM)"></svg>
+            <div class="map-tooltip" id="map-tooltip"></div>
+            <div class="map-controls-overlay">
+              <button id="btn-zoom-in" class="map-ctrl-btn" type="button" title="Zoom in">+</button>
+              <button id="btn-zoom-out" class="map-ctrl-btn" type="button" title="Zoom out">−</button>
+              <button id="btn-zoom-reset" class="map-ctrl-btn" type="button" title="Reset view">↺</button>
+              <button id="btn-toggle-anim" class="map-ctrl-btn" type="button" title="Pause route flow animation">❚❚</button>
+            </div>
+            <div class="map-legend-overlay">
+              <span>● Confirmed airfield</span>
+              <span style="color:var(--warning);">◇ Disputed airfield (dashed arc)</span>
+              <span>Drag to pan · Scroll to zoom</span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="panel">
+          <div class="panel-head">
+            <div style="min-width:0;">
+              <h2 class="panel-title" id="inspector-title">Active Corridors &amp; Top Hubs</h2>
+              <div class="panel-sub" id="inspector-sub">Click any airport or arc to inspect visits</div>
+            </div>
+            <button id="inspector-clear" class="btn btn-sm hidden" type="button">All Hubs</button>
+          </div>
+          <div class="inspector-scroll" id="inspector-body"></div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- VIEW 2: AIRCRAFT HANGAR & TAIL REGISTRY -->
+    <section id="view-hangar" class="hidden">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
+        <div class="seg-group" aria-label="Hangar mode">
+          <button class="seg-btn active" data-hangar-mode="types" type="button" id="btn-mode-types">Aircraft Types (26)</button>
+          <button class="seg-btn" data-hangar-mode="tails" type="button" id="btn-mode-tails">Tail Registry (49 Airframes)</button>
+        </div>
+        <span class="panel-sub" id="hangar-mode-hint">Explore technical specs by aircraft type or inspect individual airframe histories</span>
+      </div>
+
+      <!-- SUB-VIEW 2A: AIRCRAFT TYPES -->
+      <div id="hangar-types-pane">
+        <div class="panel" style="margin-bottom:14px;">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">True-to-Scale Aircraft Size &amp; Spec Comparator</h2>
+              <div class="panel-sub">Compare any two aircraft observed at Pease at identical physical scale (feet per pixel)</div>
+            </div>
+            <div class="chip-row">
+              <button class="btn btn-sm" data-compare-pair="B744,MM24" type="button">747 vs. Gyroplane</button>
+              <button class="btn btn-sm" data-compare-pair="C17,A400" type="button">C-17 vs. A400M</button>
+              <button class="btn btn-sm" data-compare-pair="P8,GL7T" type="button">P-8A vs. Global 7500</button>
+              <button class="btn btn-sm" data-compare-pair="C130,BE20" type="button">C-130T vs. C-12</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+              <select id="compare-a" class="select" aria-label="Aircraft A" style="flex:1;min-width:210px;"></select>
+              <select id="compare-b" class="select" aria-label="Aircraft B" style="flex:1;min-width:210px;"></select>
+            </div>
+            <div class="compare-stage">
+              <div class="scale-canvas-box" id="scale-svg-stage"></div>
+              <div id="scale-bars-stage"></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div class="chip-row" id="hangar-cat-chips"></div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="panel-sub" id="hangar-count"></span>
+            <select id="hangar-sort" class="select" aria-label="Sort aircraft">
+              <option value="visits">Sort: Most Visits</option>
+              <option value="wingspan">Sort: Largest Wingspan</option>
+              <option value="mtow">Sort: Heaviest MTOW</option>
+              <option value="range">Sort: Longest Range</option>
+              <option value="speed">Sort: Fastest Cruise</option>
+              <option value="oldest">Sort: Oldest Design Era</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="hangar-grid" id="hangar-grid"></div>
+      </div>
+
+      <!-- SUB-VIEW 2B: TAIL REGISTRY (49 AIRFRAMES) -->
+      <div id="hangar-tails-pane" class="hidden">
+        <div class="panel" style="margin-bottom:14px;">
+          <div class="panel-head" style="gap:10px;">
+            <div class="chip-row" id="tail-filter-chips">
+              <button class="chip active" data-tail-filter="all" type="button">All Airframes</button>
+              <button class="chip" data-tail-filter="repeat" type="button">Repeat Visitors</button>
+              <button class="chip" data-tail-filter="foreign" type="button">Foreign / NATO Registry</button>
+              <button class="chip" data-tail-filter="history" type="button">Prior Pease Sightings / Nose Art</button>
+              <button class="chip" data-tail-filter="military" type="button">Military Serials / BuNos</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="panel-sub mono" id="tail-count-label"></span>
+              <input id="tail-search" class="input" type="search" placeholder="Search tail, serial, livery, unit…" style="width:220px;max-width:100%;" />
+            </div>
+          </div>
+        </div>
+        <div class="hangar-grid" id="tail-grid"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: RUNWAY 16/34, WEATHER & CALLSIGN DECODER -->
+    <section id="view-airfield" class="hidden">
+      <div class="patterns-stack">
+        <!-- Runway 16/34 Schematic & Field-Length + Live Wind Inspector -->
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">KPSM Runway 16/34 Operations, Field Length &amp; Wind Overlay</h2>
+              <div class="panel-sub">Portsmouth International Airport at Pease · 11,321 × 150 ft former SAC bomber runway (100 ft MSL, True 164°/344°)</div>
+            </div>
+            <div class="chip-row" id="rwy-quick-aircraft">
+              <button class="btn btn-sm" data-rwy-ac="B744" type="button">747-400F</button>
+              <button class="btn btn-sm" data-rwy-ac="C17" type="button">C-17A</button>
+              <button class="btn btn-sm" data-rwy-ac="A400" type="button">A400M</button>
+              <button class="btn btn-sm" data-rwy-ac="P8" type="button">P-8A</button>
+              <button class="btn btn-sm" data-rwy-ac="PC12" type="button">PC-12 PRO</button>
+              <button class="btn btn-sm" data-rwy-ac="MM24" type="button">Magni M24</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+              <div class="field" style="flex:1;min-width:220px;">
+                <label for="rwy-aircraft-select">Aircraft Runway-Roll Overlay</label>
+                <select id="rwy-aircraft-select" class="select"></select>
+              </div>
+              <div class="field" style="flex:1.2;min-width:240px;">
+                <label for="rwy-visit-select">Observed KPSM Weather &amp; Wind Vector (58 ASOS-matched visits)</label>
+                <select id="rwy-visit-select" class="select"></select>
+              </div>
+            </div>
+            <div class="airfield-grid">
+              <div class="scale-canvas-box" id="runway-diagram-wrap" style="padding:14px;"></div>
+              <div id="runway-telemetry-wrap" style="display:flex;flex-direction:column;gap:10px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPSM Weather Correlation Panel -->
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Pease Weather Correlation (KPSM ASOS / METAR Observations)</h2>
+              <div class="panel-sub" id="weather-summary-sub">Matched within ±30 min to real hourly KPSM observations; unmatched visits remain blank</div>
+            </div>
+            <div class="chip-row">
+              <button class="btn btn-sm" data-wx-spotlight="windiest" type="button">Windiest Arrival</button>
+              <button class="btn btn-sm" data-wx-spotlight="coldest" type="button">Coldest Arrival</button>
+              <button class="btn btn-sm" data-wx-spotlight="warmest" type="button">Warmest Arrival</button>
+              <button class="btn btn-sm" data-wx-spotlight="p8" type="button">P-8A Poseidon</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="two-col" style="align-items:start;">
+              <div id="weather-chart-wrap" class="gantt-wrap"></div>
+              <div id="weather-stats-wrap"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Callsign Decoder -->
+        <div class="panel">
+          <div class="panel-head" style="gap:10px;">
+            <div>
+              <h2 class="panel-title">Pease Callsign Decoder &amp; Provenance Reference</h2>
+              <div class="panel-sub">All 26 radio prefixes and flight-ID patterns in the log — separating confirmed command authority from unconfirmed mission purpose</div>
+            </div>
+            <input id="decoder-search" class="input" type="search" placeholder="Search RCH, CMB, VENUS, Ascot…" style="width:220px;max-width:100%;" />
+          </div>
+          <div class="panel-body" style="padding-bottom:6px;border-bottom:1px solid var(--border);">
+            <div class="chip-row" id="decoder-group-chips"></div>
+          </div>
+          <div class="panel-body">
+            <div class="decoder-grid" id="decoder-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: PATTERNS OVER TIME -->
+    <section id="view-patterns" class="hidden">
+      <div class="patterns-stack">
+        <!-- Tarmac Gantt & Simultaneous Overlaps -->
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Tarmac Occupancy &amp; Simultaneous Overlap Timeline</h2>
+              <div class="panel-sub">Exact time on the ramp at KPSM (Eastern Time). Bars = confirmed arrival→departure; diamonds = single-event logs.</div>
+            </div>
+            <div class="seg-group">
+              <button class="seg-btn active" data-gantt-win="all" type="button">Full Span</button>
+              <button class="seg-btn" data-gantt-win="w1" type="button">Dec 12–16</button>
+              <button class="seg-btn" data-gantt-win="w2" type="button">Dec 17–19</button>
+              <button class="seg-btn" data-gantt-win="w3" type="button">Dec 20–23+</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="chip-row" style="margin-bottom:10px;">
+              <span style="font-size:12px;color:var(--muted-foreground);margin-right:2px;">Spotlights:</span>
+              <button class="chip" data-spotlight="peak5" type="button">Peak Ramp: 5 at Once (Dec 17)</button>
+              <button class="chip" data-spotlight="nato_raf" type="button">NATO C-17 + RAF A400M (19.4h Overlap)</button>
+              <button class="chip" data-spotlight="four_c17s" type="button">4 C-17s in 18 Hours (Dec 22–23)</button>
+              <button class="chip" data-spotlight="bonanza_watch" type="button">1956 Bonanza 5-Day Stay</button>
+            </div>
+            <div id="gantt-spotlight-note" class="notice-bar hidden" style="margin-bottom:10px;border-color:var(--primary);color:var(--foreground);"></div>
+            <div class="gantt-wrap" id="gantt-svg-wrap"></div>
+          </div>
+        </div>
+
+        <!-- 24h Arrival Clock + Bimodal Turnaround -->
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">24-Hour Arrival Clock (Eastern Time)</h2>
+                <div class="panel-sub">When visiting aircraft touch down or depart at Pease</div>
+              </div>
+            </div>
+            <div class="panel-body" id="arrival-clock-wrap"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Ground Turnaround Duration Profile</h2>
+                <div class="panel-sub">Quick gas-and-go stops vs. transatlantic overnight crew rest</div>
+              </div>
+            </div>
+            <div class="panel-body" id="turnaround-wrap"></div>
+          </div>
+        </div>
+
+        <!-- Daily Cadence & Cumulative Unique Airframes -->
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Daily Traffic Cadence &amp; Cumulative Unique Airframes</h2>
+              <div class="panel-sub">Stacked daily visits by category (bars) with running total of distinct tails observed (dashed line)</div>
+            </div>
+          </div>
+          <div class="panel-body gantt-wrap" id="daily-cadence-wrap"></div>
+        </div>
+
+        <!-- Repeat Visitors -->
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Repeat Visitors &amp; Airframe Return Chains</h2>
+              <div class="panel-sub" id="repeat-count-label"></div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="repeat-grid" id="repeat-grid"></div>
+          </div>
+        </div>
+
+        <!-- External Baseline Context -->
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">How Common Are These Aircraft? (External Context Baseline)</h2>
+              <div class="panel-sub">Preserved from Pease-visits.sqlite context table — separate from confirmed visits</div>
+            </div>
+          </div>
+          <div class="panel-body" id="context-baseline-wrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: FLIGHT LOG -->
+    <section id="view-log" class="hidden">
+      <div class="panel">
+        <div class="panel-head" style="gap:10px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;">
+            <input id="log-search" class="input" type="search" placeholder="Search tail, callsign, plane, route, notes…" style="width:240px;max-width:100%;" />
+            <select id="log-cat-select" class="select" aria-label="Filter category"></select>
+            <select id="log-pri-select" class="select" aria-label="Filter priority">
+              <option value="ALL">All Priorities</option>
+              <option value="highlight">Highlight</option>
+              <option value="notable">Notable</option>
+              <option value="recap">Recap</option>
+            </select>
+            <select id="log-cs-select" class="select" aria-label="Filter callsign prefix"></select>
+            <button id="log-trans-btn" class="chip" type="button">Transatlantic Only</button>
+            <button id="log-repeat-btn" class="chip" type="button">Repeat Tails Only</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="panel-sub mono" id="log-count-label"></span>
+            <select id="log-sort-select" class="select" aria-label="Sort visits">
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+              <option value="stay">Longest Stay</option>
+              <option value="distance">Longest Leg (nm)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="log-table-wrap">
+          <table class="log-table">
+            <thead>
+              <tr>
+                <th>Date / Time (ET)</th>
+                <th>Tail &amp; Callsign</th>
+                <th>Aircraft &amp; Operator</th>
+                <th>Route Corridor</th>
+                <th>KPSM Weather</th>
+                <th>Stay</th>
+                <th>Priority</th>
+              </tr>
+            </thead>
+            <tbody id="log-tbody"></tbody>
+          </table>
+        </div>
+        <div class="log-cards-mobile" id="log-cards-mobile"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: Visit Record / Aircraft Dossier / Airframe History -->
+  <div id="detail-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div id="detail-modal-title" style="min-width:0;"></div>
+        <button class="btn btn-ghost btn-sm" data-close-modal="detail-modal" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="detail-modal-body"></div>
+      <div class="modal-foot" id="detail-modal-foot"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Log New Visit -->
+  <div id="log-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h2 class="panel-title">Log New Pease (KPSM) Visit</h2>
+          <div class="panel-sub">Matches Pease-visits.sqlite schema &amp; CHECK rules. Immediately updates the Map, Hangar, Runway, Patterns &amp; Log.</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" data-close-modal="log-modal" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="log-visit-form" class="modal-body">
+        <div id="form-error" class="notice-bar hidden" style="margin-bottom:12px;border-color:var(--error);color:var(--error);"></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="f-tail">Tail / Registration</label>
+            <input id="f-tail" class="input mono" placeholder="e.g., 08-0001 or N481MC" />
+          </div>
+          <div class="field">
+            <label for="f-inbound">Inbound Callsign</label>
+            <input id="f-inbound" class="input mono" placeholder="e.g., RCH5076" />
+          </div>
+          <div class="field">
+            <label for="f-type">ICAO Type Code *</label>
+            <input id="f-type" class="input mono" list="datalist-types" required placeholder="e.g., C17, P8, A400" />
+            <datalist id="datalist-types"></datalist>
+          </div>
+          <div class="field">
+            <label for="f-aircraft">Aircraft Name *</label>
+            <input id="f-aircraft" class="input" required placeholder="e.g., Boeing C-17A Globemaster III" />
+          </div>
+          <div class="field">
+            <label for="f-operator">Operator *</label>
+            <input id="f-operator" class="input" required placeholder="e.g., U.S. Air Force" />
+          </div>
+          <div class="field">
+            <label for="f-priority">Priority *</label>
+            <select id="f-priority" class="select">
+              <option value="highlight">highlight</option>
+              <option value="notable">notable</option>
+              <option value="recap" selected>recap</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-arr">Arrival (Eastern Time)</label>
+            <input id="f-arr" class="input mono" type="datetime-local" />
+          </div>
+          <div class="field">
+            <label for="f-dep">Departure (Eastern Time)</label>
+            <input id="f-dep" class="input mono" type="datetime-local" />
+          </div>
+          <div class="field">
+            <label for="f-origin">Origin Airfield</label>
+            <input id="f-origin" class="input" list="datalist-airports" placeholder="Pick known airport or type new" />
+          </div>
+          <div class="field">
+            <label for="f-dest">Onward Landing</label>
+            <input id="f-dest" class="input" list="datalist-airports" placeholder="Pick known airport or type new" />
+            <datalist id="datalist-airports"></datalist>
+          </div>
+          <div class="field field-full">
+            <label for="f-source">Flight Record URL (https:// required) *</label>
+            <input id="f-source" class="input" type="url" required placeholder="https://www.flightradar24.com/data/playback/..." />
+          </div>
+          <div class="field">
+            <label for="f-photo">Photo URL (optional)</label>
+            <input id="f-photo" class="input" type="url" placeholder="https://www.jetphotos.com/photo/..." />
+          </div>
+          <div class="field">
+            <label for="f-support">Background URL (optional)</label>
+            <input id="f-support" class="input" type="url" placeholder="https://www.flightaware.com/..." />
+          </div>
+          <div class="field field-full">
+            <label for="f-significance">Confirmed Details &amp; Context *</label>
+            <textarea id="f-significance" class="textarea" required placeholder="Confirmed landing/departure notes, history, callsign details (supports [text](https://...) links)"></textarea>
+          </div>
+          <div class="field field-full">
+            <label for="f-purpose">Purpose (defaults to unconfirmed)</label>
+            <input id="f-purpose" class="input" placeholder="The purpose of this visit is unconfirmed." />
+          </div>
+          <div class="field field-full">
+            <label for="f-notes">Personal Spotter Notes (optional)</label>
+            <input id="f-notes" class="input" placeholder="e.g., Spotted on Runway 34 approach over Portsmouth" />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+          <button class="btn" data-close-modal="log-modal" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Add to Pease Log</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Import / Export & Sync -->
+  <div id="export-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet" style="max-width:560px;">
+      <div class="modal-head">
+        <div>
+          <h2 class="panel-title">Keep &amp; Sync Your Pease Log</h2>
+          <div class="panel-sub" id="export-summary"></div>
+        </div>
+        <button class="btn btn-ghost btn-sm" data-close-modal="export-modal" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="notice-bar">
+          Entries added in this browser live in local storage until exported. Export a SQLite patch to append directly into <strong>Pease-visits.sqlite</strong>, or export a JSON backup and run <code>python3 scripts/sync_all.py --from-json backup.json</code>.
+        </div>
+        <button id="btn-exp-sql" class="btn" style="justify-content:space-between;height:42px;" type="button">
+          <span><strong>SQLite Patch (.sql)</strong> — apply to Pease-visits.sqlite</span>
+          <span class="mono">↓ .sql</span>
+        </button>
+        <button id="btn-exp-csv" class="btn" style="justify-content:space-between;height:42px;" type="button">
+          <span><strong>Visit Index (.csv)</strong> — 14-column Pease visit index + Notes</span>
+          <span class="mono">↓ .csv</span>
+        </button>
+        <button id="btn-exp-md" class="btn" style="justify-content:space-between;height:42px;" type="button">
+          <span><strong>Flight Log (.md)</strong> — formatted Pease-flight-log.md</span>
+          <span class="mono">↓ .md</span>
+        </button>
+        <button id="btn-exp-json" class="btn" style="justify-content:space-between;height:42px;" type="button">
+          <span><strong>JSON Backup (.json)</strong> — portable drafts &amp; personal notes</span>
+          <span class="mono">↓ .json</span>
+        </button>
+        <label class="btn" style="justify-content:space-between;height:42px;">
+          <span><strong>Restore JSON Backup</strong> — import drafts &amp; notes</span>
+          <span class="mono">↑ .json</span>
+          <input id="import-json-file" type="file" accept=".json,application/json" style="display:none;" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+window.PEASE_STANDALONE = /*__STANDALONE_FLAG__*/;
+window.PEASE_DATA = /*__DATA_BUNDLE__*/;
+  </script>
+  <script>
+/*__SILHOUETTES_INJECT__*/
+  </script>
+  <script>
+/*__APP_INJECT__*/
+  </script>
+</body>
+</html>

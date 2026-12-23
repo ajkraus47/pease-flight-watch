@@ -1,0 +1,23 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+
+# Local SQLite timestamped backups & intermediate scratch dumps
+data/backups/
+data/visits_dump.json
+data/world_countries.geojson
+data/us_states_lines.geojson
+data/Pease-weekly-recap.md
+data/Pease-flight-log.md
+data/Pease-visit-index.csv
+
+# Generated HTML mirrors inside dist/ (root index.html is the tracked Pages standalone build;
+# run `python3 scripts/sync_all.py` to regenerate dist/*.html anytime)
+dist/Pease-Atlas-Standalone.html
+dist/Pease-Atlas-Artifact.html

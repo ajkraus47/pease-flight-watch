@@ -1,0 +1,211 @@
+{
+  "RCH": {
+    "prefix": "RCH",
+    "telephony": "REACH",
+    "authority": "U.S. Air Force Air Mobility Command (AMC)",
+    "group": "Military Airlift & Mobility",
+    "what_it_means": "Standard global strategic airlift callsign assigned by the 618th Air Operations Center (TACC) at Scott AFB for USAF C-17, C-5, KC-46, and KC-135 mobility missions worldwide. Also appears as 'MC' in some AirNav Radar feeds.",
+    "provenance_limit": "Identifies an Air Mobility Command tasking, not the specific cargo, passengers, or operational unit—aircraft from active-duty, Reserve, and Air National Guard wings all fly under RCH numbers.",
+    "notes": "Most frequent callsign prefix in the Pease log (13 visits across 12 distinct C-17As)."
+  },
+  "CMB": {
+    "prefix": "CMB",
+    "telephony": "CAMBER",
+    "authority": "U.S. Transportation Command (USTRANSCOM) Commercial Contract",
+    "group": "Military Charter / CRAF",
+    "what_it_means": "FAA-assigned designator for commercial charter aircraft (such as Atlas Air 747s and 767s) flying an active USTRANSCOM military contract segment under Civil Reserve Air Fleet (CRAF) or contract airlift.",
+    "provenance_limit": "Applies per flight segment: an aircraft can fly inbound as CMB and depart as GTI (Atlas positioning/commercial) with no confirmed passenger boarding or cargo change at Pease."
+  },
+  "GTI": {
+    "prefix": "GTI",
+    "telephony": "GIANT",
+    "authority": "Atlas Air (ICAO Designator)",
+    "group": "Military Charter / CRAF",
+    "what_it_means": "Atlas Air's standard three-letter ICAO airline code ('Giant'), used on commercial heavy cargo, charter, and positioning legs.",
+    "provenance_limit": "Does not distinguish military positioning legs from private commercial freight or charter contracts."
+  },
+  "5Y": {
+    "prefix": "5Y",
+    "telephony": "GIANT (IATA)",
+    "authority": "Atlas Air (IATA Designator)",
+    "group": "Military Charter / CRAF",
+    "what_it_means": "Atlas Air's two-character IATA airline prefix, often shown on Flightradar24 and Flightera for scheduled/irregular heavy freighter and charter legs (equivalent to ICAO 'GTI').",
+    "provenance_limit": "Tracker display convention; the underlying radio telephony on ATC remains 'GIANT'."
+  },
+  "CNV": {
+    "prefix": "CNV",
+    "telephony": "CONVOY",
+    "authority": "U.S. Navy Fleet Logistics Support Wing (Navy Reserve)",
+    "group": "Military Airlift & Mobility",
+    "what_it_means": "Standard tactical/strategic fleet logistics callsign used by U.S. Navy Reserve C-40A Clippers and C-130T Hercules squadrons hauling fleet personnel and priority parts globally.",
+    "provenance_limit": "Indicates a Navy logistics mission, not the specific squadron, payload configuration (passenger vs. palletized cargo), or destination purpose."
+  },
+  "BRK": {
+    "prefix": "BRK",
+    "telephony": "BARTOK",
+    "authority": "NATO Strategic Airlift Capability — Heavy Airlift Wing (Pápa, Hungary)",
+    "group": "Military Airlift & Mobility",
+    "what_it_means": "Named after Hungarian composer Béla Bartók—used exclusively by the 3 multinational C-17A Globemaster IIIs (08-0001, 08-0002, 08-0003) shared by 12 NATO/Partner nations and registered in Hungary.",
+    "provenance_limit": "Confirms Heavy Airlift Wing operation out of Pápa AB, but does not reveal which of the 12 participating nations tasked the flight."
+  },
+  "RRR": {
+    "prefix": "RRR",
+    "telephony": "ASCOT",
+    "authority": "Royal Air Force Air Mobility Force (RAF Brize Norton, UK)",
+    "group": "Military Airlift & Mobility",
+    "what_it_means": "Historic RAF transport callsign ('Ascot') used by British A400M Atlas C1, C-17A, and Voyager crews on global airlift and transatlantic transit missions.",
+    "provenance_limit": "Confirms RAF mobility flight; Pease commonly serves as an Atlantic crew-rest and Port City Air fueling stop, while specific mission cargo/assignments remain unconfirmed."
+  },
+  "VENUS": {
+    "prefix": "VENUS",
+    "telephony": "VENUS",
+    "authority": "USAF 89th Airlift Wing (Joint Base Andrews, MD)",
+    "group": "Special Air Mission & PAT",
+    "what_it_means": "Proficiency, training, and positioning callsign used across the 89th Airlift Wing's Special Air Mission fleet (C-32A, C-37A/B, C-40B) based at Joint Base Andrews.",
+    "provenance_limit": "Crucial caveat: VENUS flights are routinely crew currency or positioning runs with no VIP passengers aboard—and the same number (like VENUS41) rotates across completely different aircraft types."
+  },
+  "PAT": {
+    "prefix": "PAT",
+    "telephony": "PAT",
+    "authority": "U.S. Army Priority Air Transport / Operational Support Airlift",
+    "group": "Special Air Mission & PAT",
+    "what_it_means": "FAA-assigned callsign for U.S. Army and Army National Guard fixed-wing operational support aircraft (C-12 Hurons, C-26E Metroliners, UC-35s).",
+    "provenance_limit": "Does NOT establish VIP travel or urgency—the Army has publicly documented PAT flights operating with zero passengers for training or positioning."
+  },
+  "WING": {
+    "prefix": "WING",
+    "telephony": "WING",
+    "authority": "U.S. Army Operational Support Airlift / Reserve C-12 Crews",
+    "group": "Special Air Mission & PAT",
+    "what_it_means": "Tactical/training callsign frequently used by Army Reserve and Operational Support Airlift C-12 Huron crews on domestic shuttles and multi-approach instrument training runs.",
+    "provenance_limit": "Trackers may still label the operator 'Priority Air Transport' even when the flight uses a WING callsign; specific passengers or training syllabus remain unconfirmed."
+  },
+  "RANGR": {
+    "prefix": "RANGR",
+    "telephony": "RANGER",
+    "authority": "U.S. Marine Corps Reserve — VMGR-234 ('Rangers', NAS JRB Fort Worth, TX)",
+    "group": "Military Tactical & Rotor",
+    "what_it_means": "Squadron tactical callsign reflecting the 'Rangers' nickname of Marine Aerial Refueler Transport Squadron 234 operating KC-130J Super Hercules aircraft.",
+    "provenance_limit": "Callsign numbers (e.g., RANGR91, RANGER95) rotate among different squadron airframes; always track the Navy/USMC Bureau Number (BuNo) to follow a specific aircraft."
+  },
+  "JEDI": {
+    "prefix": "JEDI",
+    "telephony": "JEDI",
+    "authority": "U.S. Air Force — 305th Air Mobility Wing (JB McGuire-Dix-Lakehurst, NJ)",
+    "group": "Military Airlift & Mobility",
+    "what_it_means": "Local tactical/training callsign associated with JB McGuire C-17A crews (as opposed to global 'RCH' taskings—the same jet 04-4133 flew from Edinburgh as RCH1870 two days earlier).",
+    "provenance_limit": "Indicates a home-station/regional callsign rather than an AMC-numbered RCH mission, though the specific purpose of the Pease stop remains unconfirmed."
+  },
+  "WLDCT": {
+    "prefix": "WLDCT",
+    "telephony": "WILDCAT",
+    "authority": "U.S. Army Aviation / Army National Guard UH-60M Crews",
+    "group": "Military Tactical & Rotor",
+    "what_it_means": "Tactical unit callsign flown by regional Army Black Hawk helicopters operating around Concord, NH and coastal Maine/New Hampshire.",
+    "provenance_limit": "Numbers rotate across missions (the same airframe 08-20146 used WLDCT16 on Dec 17 and WLDCT13 on Dec 22)."
+  },
+  "G": {
+    "prefix": "G",
+    "telephony": "GUARD (Army National Guard)",
+    "authority": "U.S. Army National Guard Aviation",
+    "group": "Military Tactical & Rotor",
+    "what_it_means": "Standard Army National Guard rotorcraft format: 'G' followed by the last five digits of the helicopter's Army serial number (e.g., G21178 = UH-60M 20-21178).",
+    "provenance_limit": "Directly links the flight to its specific airframe serial, though mission purpose (training vs. transport) stays unconfirmed."
+  },
+  "NUMERIC": {
+    "prefix": "NUMERIC",
+    "telephony": "NAVY / Bureau Number",
+    "authority": "U.S. Navy (Direct BuNo Broadcast)",
+    "group": "Military Tactical & Rotor",
+    "what_it_means": "Some U.S. Navy P-8A Poseidon flights broadcast their six-digit Bureau Number directly in the ADS-B callsign field (e.g., 168764) instead of a squadron tactical code.",
+    "provenance_limit": "Identifies the exact hull reliably, but does not identify which squadron (e.g., VP-30 training vs. fleet patrol squadron) is currently operating it."
+  },
+  "EJA": {
+    "prefix": "EJA",
+    "telephony": "EXECJET",
+    "authority": "NetJets Aviation (ICAO Designator)",
+    "group": "Fractional & Business Charter",
+    "what_it_means": "ICAO callsign of NetJets (descended from Executive Jet Aviation), typically matching the numeric digits of the jet's 'QS' (Quarter Share) tail number (e.g., N192QS → EJA192).",
+    "provenance_limit": "Confirms fractional fleet operation, not ownership share or passenger identity."
+  },
+  "KOW": {
+    "prefix": "KOW",
+    "telephony": "KOWBOY",
+    "authority": "Baker Aviation (Part 135 Charter)",
+    "group": "Fractional & Business Charter",
+    "what_it_means": "Charter designator for Baker Aviation, a high-utilization U.S. Citation X fleet operator. Note: Flightradar24 occasionally displays 'K0W' with a zero or legacy 'Wheels Up' labels.",
+    "provenance_limit": "Identifies the Part 135 operating certificate, not the charter client."
+  },
+  "PCH": {
+    "prefix": "PCH",
+    "telephony": "PILATUS",
+    "authority": "Pilatus Flugzeugwerke AG (Stans / Buochs, Switzerland)",
+    "group": "Factory & Utility",
+    "what_it_means": "Factory test and ferry-delivery callsign used by Pilatus Aircraft when delivering newly built PC-12 and PC-24 airframes across the North Atlantic to U.S. completion centers like PlaneSense at Pease.",
+    "provenance_limit": "Confirms factory/ferry flight coding, not the formal customer handover date."
+  },
+  "ASP": {
+    "prefix": "ASP",
+    "telephony": "AIRSPRINT",
+    "authority": "AirSprint Inc. (Calgary, Canada)",
+    "group": "Fractional & Business Charter",
+    "what_it_means": "Canadian fractional business jet operator flying Cessna Citations and Embraer Praetors across Canada and cross-border U.S. routes.",
+    "provenance_limit": "Identifies the fractional operator only."
+  },
+  "BFF": {
+    "prefix": "BFF",
+    "telephony": "AIR BAFFIN",
+    "authority": "Air Nunavut Ltd. / SmoothAir Charter (Iqaluit, Nunavut, Canada)",
+    "group": "Fractional & Business Charter",
+    "what_it_means": "NAV CANADA designator ('Air Baffin') for Inuit-owned Air Nunavut, operating rugged Falcon 20 jets from Arctic hubs and its Oshawa, Ontario charter base.",
+    "provenance_limit": "Identifies the operator, not whether the leg was charter, medevac, or positioning."
+  },
+  "SKV": {
+    "prefix": "SKV",
+    "telephony": "SKYLINE",
+    "authority": "Skyside GmbH (Vienna, Austria)",
+    "group": "Fractional & Business Charter",
+    "what_it_means": "Austrian business-aviation operator managing long-range European business jets on transatlantic charters.",
+    "provenance_limit": "Operator designator only; reason for overnight Pease stops remains unconfirmed."
+  },
+  "MJF": {
+    "prefix": "MJF",
+    "telephony": "EM-JET",
+    "authority": "MJet GmbH (Schwechat / Vienna, Austria)",
+    "group": "Fractional & Business Charter",
+    "what_it_means": "Austrian ultra-long-range business jet management and charter company operating Global and Gulfstream fleets across Europe and North America.",
+    "provenance_limit": "Identifies the managing operator, not the client or aircraft interior owner."
+  },
+  "DZR": {
+    "prefix": "DZR",
+    "telephony": "MIDWEST",
+    "authority": "Midwest Aviation (Part 135 Charter)",
+    "group": "Fractional & Business Charter",
+    "what_it_means": "Regional U.S. charter operator flying Learjet and light/midsize jets across North America.",
+    "provenance_limit": "Identifies the charter certificate holder only."
+  },
+  "PRY": {
+    "prefix": "PRY",
+    "telephony": "PRIORITY",
+    "authority": "Priority Air Charter (Kidron, Ohio)",
+    "group": "Factory & Utility",
+    "what_it_means": "On-demand express air cargo carrier operating Cessna 208B Caravans and light freighters out of Ohio.",
+    "provenance_limit": "Indicates on-demand cargo operator; specific freight payload is unconfirmed."
+  },
+  "NCC1701": {
+    "prefix": "NCC1701",
+    "telephony": "STARFLEET",
+    "authority": "T3 Aviation, Inc.",
+    "group": "Fractional & Business Charter",
+    "what_it_means": "FAA-registered radio telephony 'STARFLEET' paired with flight ID NCC1701—matching the hull registry of the original Star Trek USS Enterprise—used by T3 Aviation's rare Hawker 4000.",
+    "provenance_limit": "The underlying N-number registration was blocked/unavailable in public feeds during the 17-minute Pease stop."
+  },
+  "N-REG": {
+    "prefix": "N-REG",
+    "telephony": "Civil Tail Registration",
+    "authority": "Private / Part 91 / Part 135 Direct Registration",
+    "group": "Factory & Utility",
+    "what_it_means": "Aircraft broadcasting its U.S. FAA N-number directly rather than a three-letter company callsign (common for private owners, vintage GA, and occasional Part 135 or repositioning legs).",
+    "provenance_limit": "Identifies the airframe via FAA registry, though actual operator or charter status is often undisclosed."
+  }
+}
