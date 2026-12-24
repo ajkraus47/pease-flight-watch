@@ -99,7 +99,8 @@ def run_checks() -> None:
     for vid, w in wx_map.items():
         assert w["delta_min"] <= 35, f"Weather match delta exceeded 35 min for {vid}: {w['delta_min']}"
         assert w["favored_runway"] in {"16", "34", "Calm"}, f"Invalid favored_runway for {vid}: {w['favored_runway']}"
-    print(f"[PASS] KPSM ASOS weather join verified ({len(wx_map)}/{len(visits)} matched within <=35 min).")
+        assert w.get("flight_cat") in {"VFR", "MVFR", "IFR", "LIFR", "TEMP_WIND_ONLY"}, f"Invalid flight_cat for {vid}: {w.get('flight_cat')}"
+    print(f"[PASS] KPSM ASOS weather join & flight categories verified ({len(wx_map)}/{len(visits)} matched within <=35 min).")
 
     # 4. Built HTML outputs (standalone, artifact, Pages index.html)
     standalone_path = ROOT / "dist" / "Pease-Atlas-Standalone.html"
@@ -116,6 +117,7 @@ def run_checks() -> None:
         assert len(bundle["airframes"]) == len(airframes), f"Airframes count mismatch in {p}"
         assert len(bundle["callsigns"]) == len(callsigns), f"Callsigns count mismatch in {p}"
         assert len(bundle["weather_by_visit"]) == len(wx_map), f"Weather count mismatch in {p}"
+        assert len(bundle.get("editions", [])) >= 2, f"Expected >= 2 bundled weekly editions in {p}"
 
     standalone_txt = standalone_path.read_text(encoding="utf-8")
     artifact_txt = artifact_path.read_text(encoding="utf-8")
@@ -127,9 +129,9 @@ def run_checks() -> None:
     if index_path.exists():
         assert index_path.read_text(encoding="utf-8") == standalone_txt, "Root index.html is out of sync with dist/Pease-Atlas-Standalone.html"
         assert (ROOT / ".nojekyll").exists(), "Missing .nojekyll alongside root index.html"
-    print("[PASS] Built HTML outputs (Standalone, Artifact, Pages index.html) verified.")
+    print("[PASS] Built HTML outputs (Standalone, Artifact, Pages index.html) & Editions verified.")
 
-    # 5. Exported logs & weekly recap
+    # 5. Exported logs, weekly recap & automation scripts
     md_log = ROOT / "dist" / "Pease-flight-log.md"
     csv_log = ROOT / "dist" / "Pease-visit-index.csv"
     assert md_log.exists() and md_log.stat().st_size > 10_000, "Missing or truncated Pease-flight-log.md"
@@ -141,7 +143,14 @@ def run_checks() -> None:
     recaps = sorted((ROOT / "dist").glob("Pease-recap-*.md"))
     assert recaps, "No dist/Pease-recap-*.md file generated"
     assert recaps[-1].stat().st_size > 2000, f"Recap unexpectedly short: {recaps[-1]}"
-    print(f"[PASS] Markdown log, 14-column CSV index, and recap ({recaps[-1].name}) verified.")
+    for req_file in [
+        ROOT / ".github" / "workflows" / "sync-atlas.yml",
+        ROOT / "scripts" / "ingest_draft.py",
+        ROOT / "scripts" / "sync_sheet.py",
+        ROOT / "data" / "editions_catalog.json",
+    ]:
+        assert req_file.exists(), f"Missing expected v3 file: {req_file}"
+    print(f"[PASS] Markdown log, 14-column CSV index, recap ({recaps[-1].name}) & automation workflow verified.")
 
     # 6. Privacy gate across publishable files
     scan_paths = [
@@ -149,6 +158,7 @@ def run_checks() -> None:
         *(ROOT / "scripts").glob("*.py"),
         *(ROOT / "dist").glob("*"),
         *(ROOT / "data").glob("*_catalog.json"),
+        ROOT / ".github" / "workflows" / "sync-atlas.yml",
         ROOT / "README.md",
     ]
     if index_path.exists():

@@ -14,6 +14,7 @@ import csv
 import datetime
 import json
 import math
+import re
 import shutil
 import sqlite3
 from pathlib import Path
@@ -123,6 +124,26 @@ def _parse_et_dt(stamp: str):
     return None
 
 
+def _extract_ceiling_ft(sky: str | None, metar: str | None):
+    txt = f"{sky or ''} {metar or ''}"
+    layers = [int(m.group(2)) * 100 for m in re.finditer(r"\b(BKN|OVC|VV)(\d{3})\b", txt)]
+    return min(layers) if layers else None
+
+
+def _classify_flight_cat(visibility_mi, ceiling_ft):
+    """FAA flight category derived strictly from observed ceiling and/or visibility.
+    Observations lacking both sky ceiling and visibility stay labeled TEMP_WIND_ONLY."""
+    if visibility_mi is None and ceiling_ft is None:
+        return "TEMP_WIND_ONLY"
+    if (ceiling_ft is not None and ceiling_ft < 500) or (visibility_mi is not None and visibility_mi < 1.0):
+        return "LIFR"
+    if (ceiling_ft is not None and ceiling_ft < 1000) or (visibility_mi is not None and visibility_mi < 3.0):
+        return "IFR"
+    if (ceiling_ft is not None and ceiling_ft <= 3000) or (visibility_mi is not None and visibility_mi <= 5.0):
+        return "MVFR"
+    return "VFR"
+
+
 def load_weather_observations(weather_csv: Path) -> list[dict]:
     if not weather_csv or not weather_csv.exists():
         return []
@@ -147,6 +168,10 @@ def load_weather_observations(weather_csv: Path) -> list[dict]:
             dewp_f = _parse_float(row.get("dewpoint_f"))
             vis_mi = _parse_float(row.get("visibility_mi"))
             precip = _parse_float(row.get("precip_in_last_hour"))
+            sky_str = (row.get("sky") or "").strip() or None
+            metar_str = (row.get("metar") or "").strip() or None
+            ceil_ft = _extract_ceiling_ft(sky_str, metar_str)
+            flight_cat = _classify_flight_cat(vis_mi, ceil_ft)
 
             obs.append({
                 "dt": dt,
@@ -159,15 +184,73 @@ def load_weather_observations(weather_csv: Path) -> list[dict]:
                 "wind_knots": round(wind_kt, 1) if wind_kt is not None else None,
                 "gust_knots": round(gust_kt, 1) if gust_kt is not None else None,
                 "visibility_mi": round(vis_mi, 2) if vis_mi is not None else None,
-                "sky": (row.get("sky") or "").strip() or None,
+                "ceiling_ft": ceil_ft,
+                "flight_cat": flight_cat,
+                "sky": sky_str,
                 "weather": (row.get("weather") or "").strip() or None,
                 "weather_codes": (row.get("weather_codes") or "").strip() or None,
                 "precip_in_last_hour": round(precip, 2) if precip is not None else None,
-                "metar": (row.get("metar") or "").strip() or None,
+                "metar": metar_str,
                 "source": (row.get("source") or "KPSM_ASOS").strip(),
             })
     obs.sort(key=lambda o: o["dt"])
     return obs
+
+
+def load_editions(out_dir: Path) -> list[dict]:
+    """Load curated editions from data/editions_catalog.json plus any generated
+    dist/Pease-recap-YYYY-MM-DD.md files, ordered newest first."""
+    by_id: dict[str, dict] = {}
+    ed_path = ROOT / "data" / "editions_catalog.json"
+    if ed_path.exists():
+        for ed in json.loads(ed_path.read_text(encoding="utf-8")):
+            by_id[ed["id"]] = ed
+
+    recap_dirs = [out_dir, ROOT / "dist"]
+    seen_files = set()
+    for rdir in recap_dirs:
+        if not rdir.exists():
+            continue
+        for md_file in sorted(rdir.glob("Pease-recap-*.md")):
+            resolved = md_file.resolve()
+            if resolved in seen_files:
+                continue
+            seen_files.add(resolved)
+            m_date = re.search(r"Pease-recap-(\d{4}-\d{2}-\d{2})\.md$", md_file.name)
+            if not m_date:
+                continue
+            end_date = m_date.group(1)
+            ed_id = f"edition-{end_date}"
+            if ed_id in by_id:
+                continue
+            raw_lines = md_file.read_text(encoding="utf-8").splitlines()
+            title = f"Pease flight recap | {end_date}"
+            subtitle = f"Portsmouth, NH (KPSM) / Rolling 7-day window ending {end_date}"
+            body_lines = []
+            for ln in raw_lines:
+                if ln.startswith("# ") and title.endswith(end_date):
+                    title = ln[2:].strip()
+                    continue
+                if ln.startswith("## Portsmouth, NH"):
+                    subtitle = ln[3:].strip()
+                    continue
+                if ln.strip() == "## Window visit log":
+                    break
+                body_lines.append(ln)
+            end_dt = datetime.datetime.strptime(end_date, "%Y-%m-%d")
+            start_dt = end_dt - datetime.timedelta(days=6)
+            by_id[ed_id] = {
+                "id": ed_id,
+                "date": end_date,
+                "title": title,
+                "subtitle": subtitle,
+                "start_et": start_dt.strftime("%Y-%m-%d 00:00"),
+                "end_et": end_dt.strftime("%Y-%m-%d 23:59"),
+                "kind": "Auto-Generated Recap",
+                "markdown": "\n".join(body_lines).strip(),
+            }
+
+    return sorted(by_id.values(), key=lambda x: x["date"], reverse=True)
 
 
 def compute_runway_wind(wind_knots, wind_deg_resolved):
@@ -286,6 +369,7 @@ def build(
     wx_path = weather_csv if weather_csv is not None else (ROOT / "data" / "kpsm_weather.csv")
     observations = load_weather_observations(wx_path)
     weather_by_visit = join_weather_to_visits(visits, observations, max_delta_min=max_weather_delta_min)
+    editions = load_editions(out_dir)
 
     # Soft validation warnings for future entries
     missing_types = sorted({v["type_code"] for v in visits if v["type_code"] not in aircraft})
@@ -315,6 +399,7 @@ def build(
         "airframes": airframes,
         "callsigns": callsigns,
         "weather_by_visit": weather_by_visit,
+        "editions": editions,
         "map_geometry": map_geom,
     }
     # Escape </script> defensively before inline injection

@@ -1,0 +1,60 @@
+name: Sync Pease Flight Watch Atlas & KPSM Weather
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "inbox/*.json"
+      - "data/Pease-visits.sqlite"
+      - "data/*_catalog.json"
+      - "src/**"
+      - "scripts/**"
+  schedule:
+    # Weekly Sunday evening refresh (23:00 UTC = 6:00 p.m. EST / 7:00 p.m. EDT)
+    - cron: "0 23 * * 0"
+  workflow_dispatch:
+    inputs:
+      fetch_weather:
+        description: "Refresh KPSM ASOS hourly observations from Iowa Environmental Mesonet"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pease-atlas-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-and-publish:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Merge inbox drafts, fetch KPSM ASOS weather, rebuild Atlas & verify
+        run: |
+          FETCH_FLAG="--fetch-iem"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.fetch_weather }}" = "false" ]; then
+            FETCH_FLAG=""
+          fi
+          python3 scripts/sync_all.py --inbox-dir inbox --archive-inbox $FETCH_FLAG
+
+      - name: Commit updated Atlas, weather, logs & recap
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "Pease Flight Watch Bot"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add index.html .nojekyll data/Pease-visits.sqlite data/kpsm_weather.csv dist/ inbox/
+            git commit -m "chore: sync Pease Flight Watch Atlas, KPSM weather & weekly recap"
+            git push
+          else
+            echo "No changes to commit."
+          fi

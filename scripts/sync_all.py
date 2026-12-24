@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Single-command Pease Flight Watch (KPSM) sync, weather join, build, recap & verification pipeline.
+"""Single-command Pease Flight Watch (KPSM) sync, inbox merge, weather join,
+weekly recap, Atlas build & verification pipeline.
 
 Typical local workflows:
-  # Rebuild everything (Atlas standalone + artifact + GitHub Pages index.html + logs + weekly recap + verification)
+  # Full rebuild (recap -> Standalone + Artifact + GitHub Pages index.html + logs + verification)
   python3 scripts/sync_all.py
 
-  # Import browser draft JSON visits, pull latest KPSM ASOS from Iowa Environmental Mesonet, and rebuild all outputs
-  python3 scripts/sync_all.py --from-json ~/Downloads/pease-flight-watch-backup-2026-12-28.json --fetch-iem
+  # Import browser draft JSON visits, pull latest KPSM ASOS from Iowa Environmental Mesonet, and rebuild
+  python3 scripts/sync_all.py --from-json ~/Downloads/pease-flight-watch-backup.json --fetch-iem
 
-  # Sync without touching root index.html
-  python3 scripts/sync_all.py --no-pages
+  # Process all JSON drops in inbox/ (used by GitHub Actions auto-publish)
+  python3 scripts/sync_all.py --inbox-dir inbox --archive-inbox --fetch-iem
 """
 
 import argparse
@@ -17,6 +18,7 @@ import csv
 import datetime
 import io
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -84,7 +86,7 @@ def fetch_and_merge_iem_weather(db_path: Path, weather_csv: Path) -> int:
 
     print(f"[weather] Fetching KPSM routine ASOS ({start_d} to {end_d} UTC) from IEM...")
     try:
-        req = Request(url, headers={"User-Agent": "pease-flight-watch/2.0"})
+        req = Request(url, headers={"User-Agent": "pease-flight-watch/3.0"})
         with urlopen(req, timeout=20) as resp:
             raw_text = resp.read().decode("utf-8", errors="replace")
     except (URLError, OSError, TimeoutError) as exc:
@@ -100,6 +102,7 @@ def fetch_and_merge_iem_weather(db_path: Path, weather_csv: Path) -> int:
                     existing_by_et[key] = {k: row.get(k, "") for k in WEATHER_FIELDS}
 
     added = 0
+    upgraded = 0
     reader = csv.DictReader(io.StringIO(raw_text))
     for r in reader:
         valid = _clean_val(r.get("valid"))
@@ -148,6 +151,16 @@ def fetch_and_merge_iem_weather(db_path: Path, weather_csv: Path) -> int:
         if et_str not in existing_by_et:
             existing_by_et[et_str] = new_row
             added += 1
+        else:
+            # Backfill sky/visibility/metar into older temp+wind-only rows without overwriting existing values
+            cur = existing_by_et[et_str]
+            changed = False
+            for fld in ("visibility_mi", "sky", "metar", "altimeter_inhg", "gust_knots", "weather_codes"):
+                if not cur.get(fld) and new_row.get(fld):
+                    cur[fld] = new_row[fld]
+                    changed = True
+            if changed:
+                upgraded += 1
 
     sorted_rows = [existing_by_et[k] for k in sorted(existing_by_et.keys())]
     weather_csv.parent.mkdir(parents=True, exist_ok=True)
@@ -156,8 +169,31 @@ def fetch_and_merge_iem_weather(db_path: Path, weather_csv: Path) -> int:
         writer.writeheader()
         writer.writerows(sorted_rows)
 
-    print(f"[weather] Merged {added} new KPSM observations (total: {len(sorted_rows)}) -> {weather_csv}")
-    return added
+    print(f"[weather] Merged {added} new + backfilled sky/vis on {upgraded} KPSM rows (total: {len(sorted_rows)}) -> {weather_csv}")
+    return added + upgraded
+
+
+def import_json_files(db_path: Path, json_files: list[Path], archive_dir: Path | None = None) -> int:
+    total_inserted = 0
+    backed_up = False
+    for jf in json_files:
+        payload = json.loads(jf.read_text(encoding="utf-8"))
+        records = payload.get("localVisits", payload if isinstance(payload, list) else [])
+        if not records:
+            print(f"[db] No visits found in {jf.name}.")
+            continue
+        if not backed_up:
+            bak = backup_db(db_path)
+            print(f"[db] Backup created -> {bak}")
+            backed_up = True
+        ins, skp = insert_visits(db_path, records)
+        total_inserted += ins
+        print(f"[db] Imported {jf.name}: {ins} inserted, {skp} duplicates skipped.")
+        if archive_dir is not None:
+            archive_dir.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(jf), str(archive_dir / jf.name))
+            print(f"[inbox] Archived {jf.name} -> {archive_dir / jf.name}")
+    return total_inserted
 
 
 def main():
@@ -166,6 +202,8 @@ def main():
     p.add_argument("--weather-csv", type=Path, default=ROOT / "data" / "kpsm_weather.csv")
     p.add_argument("--out", type=Path, default=ROOT / "dist")
     p.add_argument("--from-json", type=Path, default=None, help="Optional browser draft JSON to import into SQLite.")
+    p.add_argument("--inbox-dir", type=Path, default=None, help="Optional directory of JSON drafts to merge into SQLite.")
+    p.add_argument("--archive-inbox", action="store_true", help="Move processed inbox/*.json files to inbox/processed/.")
     p.add_argument("--fetch-iem", action="store_true", help="Fetch latest KPSM ASOS hourly data from Iowa Environmental Mesonet.")
     p.add_argument("--no-pages", action="store_true", help="Do not copy standalone build to root index.html.")
     p.add_argument("--recap-days", type=int, default=7, help="Rolling days for weekly recap (default: 7).")
@@ -173,23 +211,28 @@ def main():
     p.add_argument("--skip-verify", action="store_true", help="Skip tests/verify_atlas.py integrity check.")
     args = p.parse_args()
 
-    # 1. Optional visit import (with automatic backup)
+    # 1. Optional visit imports (from explicit --from-json and/or --inbox-dir)
     if args.from_json:
-        payload = json.loads(args.from_json.read_text(encoding="utf-8"))
-        records = payload.get("localVisits", payload if isinstance(payload, list) else [])
-        if records:
-            bak = backup_db(args.db)
-            print(f"[db] Backup created -> {bak}")
-            ins, skp = insert_visits(args.db, records)
-            print(f"[db] Imported {ins} new visits ({skp} duplicates skipped).")
-        else:
-            print(f"[db] No visits found in {args.from_json}.")
+        import_json_files(args.db, [args.from_json])
+    if args.inbox_dir and args.inbox_dir.exists():
+        inbox_files = sorted(args.inbox_dir.glob("*.json"))
+        if inbox_files:
+            arch = (args.inbox_dir / "processed") if args.archive_inbox else None
+            import_json_files(args.db, inbox_files, archive_dir=arch)
 
-    # 2. Optional IEM ASOS fetch
+    # 2. Optional IEM ASOS fetch (also backfills ceiling/visibility on existing rows!)
     if args.fetch_iem:
         fetch_and_merge_iem_weather(args.db, args.weather_csv)
 
-    # 3. Build standalone + artifact + Pages index.html + Markdown log + CSV index
+    # 3. Generate weekly recap FIRST so build_atlas.py immediately bundles it into the Editions tab!
+    recap_path = generate_recap(
+        args.db,
+        args.weather_csv,
+        out_path=args.recap_out,
+        days=args.recap_days,
+    )
+
+    # 4. Build standalone + artifact + Pages index.html + Markdown log + CSV index
     pages_root = None if args.no_pages else ROOT
     build(
         args.db,
@@ -197,14 +240,6 @@ def main():
         also_export_logs=True,
         weather_csv=args.weather_csv,
         pages_root=pages_root,
-    )
-
-    # 4. Generate weekly recap Markdown
-    recap_path = generate_recap(
-        args.db,
-        args.weather_csv,
-        out_path=args.recap_out,
-        days=args.recap_days,
     )
 
     # 5. Run verification suite

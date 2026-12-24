@@ -8,8 +8,9 @@ __pycache__/
 Thumbs.db
 *.swp
 
-# Local SQLite timestamped backups & intermediate scratch dumps
+# Local SQLite timestamped backups, private personal notes & intermediate scratch dumps
 data/backups/
+data/personal_notes.json
 data/visits_dump.json
 data/world_countries.geojson
 data/us_states_lines.geojson

@@ -53,23 +53,34 @@
     mapSelectedAirport: null,
     mapAnimate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     viewBox: { x: 140, y: 120, w: 540, h: 335 },
-    // Hangar & Tail Registry state
-    hangarMode: "types", // types | tails
+    // Hangar, Tail Registry & Photo Directory state
+    hangarMode: "types", // types | tails | photos
     hangarCategory: "ALL",
     hangarSort: "visits",
     compareA: "B744",
     compareB: "C17",
+    compareC: "PC12",
+    compareD: "MM24",
     tailFilter: "all",
     tailQuery: "",
+    photoFilter: "all",
+    photoQuery: "",
     // Airfield, Runway 16/34 & Decoder state
+    rwyView: "schematic", // schematic | geomap
     rwyAircraft: "B744",
     rwyVisitId: null,
     decoderGroup: "ALL",
     decoderQuery: "",
-    // Patterns state
+    // Patterns & Deeper Intelligence state
+    sankeyMode: "regions", // regions | hubs
+    sankeyFilter: "all", // all | military | transatlantic | civil
+    sankeyFocus: null, // { col: 'origin'|'mid'|'dest'|'link', key, origKey?, midKey?, destKey? }
+    calSelectedDay: null,
     ganttWindow: "all",
     ganttSpotlight: null,
     clockHoverHour: null,
+    // Weekly Editions state
+    editionId: null,
     // Log state
     logQuery: "",
     logCategory: "ALL",
@@ -376,14 +387,19 @@
     const localCount = state.localVisits.length;
 
     const distinctTailKeys = new Set(allVisits.map((v) => v.tailKey)).size;
+    const photoTailsCount = new Set(allVisits.filter((v) => v.photo_url).map((v) => v.tailKey)).size;
     document.getElementById("nav-meta").textContent = `${spanText} · Eastern Time${localCount ? ` · +${localCount} local draft${localCount > 1 ? "s" : ""}` : ""}`;
     document.getElementById("tab-count-map").textContent = allVisits.length;
     document.getElementById("tab-count-hangar").textContent = distinctTypes;
     document.getElementById("tab-count-log").textContent = allVisits.length;
+    const edCountEl = document.getElementById("tab-count-editions");
+    if (edCountEl) edCountEl.textContent = (DATA.editions || []).length;
     const btnTypes = document.getElementById("btn-mode-types");
     const btnTails = document.getElementById("btn-mode-tails");
+    const btnPhotos = document.getElementById("btn-mode-photos");
     if (btnTypes) btnTypes.textContent = `Aircraft Types (${distinctTypes})`;
     if (btnTails) btnTails.textContent = `Tail Registry (${distinctTailKeys} Airframes)`;
+    if (btnPhotos) btnPhotos.textContent = `Photo Directory (${photoTailsCount})`;
 
     const totalNm = allVisits.reduce((s, v) => s + v.inNm + v.outNm, 0);
     const transCount = allVisits.filter((v) => v.isTransatlantic).length;
@@ -872,22 +888,32 @@
       operators: Array.from(typeCounts[code].operators)
     }));
 
-    // Populate comparator dropdowns
+    // Populate 4 comparator dropdowns (slots 3 & 4 optional)
     const selA = document.getElementById("compare-a");
     const selB = document.getElementById("compare-b");
+    const selC = document.getElementById("compare-c");
+    const selD = document.getElementById("compare-d");
     const optsHtml = allTypes
       .slice()
       .sort((a, b) => b.wingspan_ft - a.wingspan_ft)
-      .map((t) => `<option value="${esc(t.type_code)}">${esc(t.type_code)} — ${esc(t.short_name)} (${t.wingspan_ft} ft span)</option>`)
+      .map((t) => `<option value="${esc(t.type_code)}">${esc(t.type_code)} — ${esc(t.short_name)} (${t.wingspan_ft} ft)</option>`)
       .join("");
+    const optWithNone = `<option value="">— Empty Slot —</option>` + optsHtml;
     if (selA.innerHTML !== optsHtml) {
       selA.innerHTML = optsHtml;
       selB.innerHTML = optsHtml;
+      if (selC) selC.innerHTML = optWithNone;
+      if (selD) selD.innerHTML = optWithNone;
     }
     selA.value = typeCounts[state.compareA] ? state.compareA : allTypes[0].type_code;
     selB.value = typeCounts[state.compareB] ? state.compareB : allTypes[1]?.type_code || allTypes[0].type_code;
+    if (selC) selC.value = state.compareC && typeCounts[state.compareC] ? state.compareC : "";
+    if (selD) selD.value = state.compareD && typeCounts[state.compareD] ? state.compareD : "";
 
-    renderScaleComparator(getAircraftSpec(selA.value), getAircraftSpec(selB.value));
+    const activeSpecs = [selA.value, selB.value, selC?.value, selD?.value]
+      .filter(Boolean)
+      .map((code) => getAircraftSpec(code));
+    renderScaleComparator(activeSpecs);
 
     // Filter & sort hangar cards
     let cards = allTypes.filter((t) => state.hangarCategory === "ALL" || t.category === state.hangarCategory);
@@ -948,44 +974,42 @@
     });
   }
 
-  function renderScaleComparator(a, b) {
-    const maxDim = Math.max(a.wingspan_ft, a.length_ft, b.wingspan_ft, b.length_ft, 40);
-    const maxPx = 152;
+  function renderScaleComparator(specs) {
+    const list = Array.isArray(specs) ? specs.filter(Boolean) : [specs].filter(Boolean);
+    if (!list.length) return;
+    const slotTokens = ["--chart-1", "--chart-4", "--chart-2", "--chart-3"];
+    const maxDim = Math.max(...list.map((s) => Math.max(s.wingspan_ft || 0, s.length_ft || 0)), 40);
+    const maxPx = list.length >= 4 ? 142 : 158;
     const pxPerFt = maxPx / maxDim;
-
-    const sizeA = Math.max(22, Math.round(Math.max(a.wingspan_ft, a.length_ft) * pxPerFt));
-    const sizeB = Math.max(22, Math.round(Math.max(b.wingspan_ft, b.length_ft) * pxPerFt));
-    const colA = getCategoryColor(a.category);
-    const colB = getCategoryColor(b.category);
-
-    // Physical ruler bar (50 ft or 100 ft)
-    const rulerFt = maxDim > 140 ? 100 : maxDim > 70 ? 50 : 25;
+    const rulerFt = maxDim > 160 ? 100 : maxDim > 80 ? 50 : 25;
     const rulerPx = Math.round(rulerFt * pxPerFt);
+    const gridPx = Math.max(16, Math.round((rulerFt / 2) * pxPerFt));
 
     document.getElementById("scale-svg-stage").innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-around;gap:16px;min-height:165px;padding:6px 0;">
-        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;" data-open-type="${esc(a.type_code)}">
-          <div style="height:${maxPx}px;display:flex;align-items:center;justify-content:center;">
-            ${renderAircraftSvg(a.silhouette_kind, { width: sizeA, height: sizeA, color: colA })}
-          </div>
-          <div style="text-align:center;">
-            <div style="font-size:13px;font-weight:700;">${esc(a.short_name)}</div>
-            <div class="mono" style="font-size:12px;color:var(--muted-foreground);">${a.wingspan_ft} ft span · ${a.length_ft} ft long</div>
-          </div>
-        </div>
-        <div style="font-size:12px;font-weight:600;color:var(--muted-foreground);">VS</div>
-        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;" data-open-type="${esc(b.type_code)}">
-          <div style="height:${maxPx}px;display:flex;align-items:center;justify-content:center;">
-            ${renderAircraftSvg(b.silhouette_kind, { width: sizeB, height: sizeB, color: colB })}
-          </div>
-          <div style="text-align:center;">
-            <div style="font-size:13px;font-weight:700;">${esc(b.short_name)}</div>
-            <div class="mono" style="font-size:12px;color:var(--muted-foreground);">${b.wingspan_ft} ft span · ${b.length_ft} ft long</div>
-          </div>
+      <div style="position:relative;border-radius:8px;padding:12px 8px 8px;background-image:linear-gradient(to right, var(--border) 1px, transparent 1px),linear-gradient(to bottom, var(--border) 1px, transparent 1px);background-size:${gridPx}px ${gridPx}px;background-position:center center;">
+        <div style="display:grid;grid-template-columns:repeat(${list.length}, minmax(0, 1fr));gap:8px;align-items:end;min-height:${maxPx + 52}px;">
+          ${list.map((s, idx) => {
+            const col = `var(${slotTokens[idx % slotTokens.length]})`;
+            const sz = Math.max(18, Math.round(Math.max(s.wingspan_ft, s.length_ft) * pxPerFt));
+            return `
+              <div style="display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;min-width:0;" data-open-type="${esc(s.type_code)}">
+                <div style="height:${maxPx}px;display:flex;align-items:center;justify-content:center;">
+                  ${renderAircraftSvg(s.silhouette_kind, { width: sz, height: sz, color: col })}
+                </div>
+                <div style="text-align:center;background:var(--card);border:1px solid var(--border);border-radius:7px;padding:4px 6px;width:100%;">
+                  <div style="display:flex;align-items:center;justify-content:center;gap:4px;">
+                    <span class="dot" style="background:${col};flex-shrink:0;"></span>
+                    <span style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(s.short_name)}</span>
+                  </div>
+                  <div class="mono" style="font-size:10.5px;color:var(--muted-foreground);">${s.wingspan_ft} ft × ${s.length_ft} ft</div>
+                </div>
+              </div>
+            `;
+          }).join("")}
         </div>
       </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--muted-foreground);">
-        <span>True physical scale (equal ft/px)</span>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-top:8px;margin-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--muted-foreground);flex-wrap:wrap;gap:6px;">
+        <span>True 1:1 physical scale (${pxPerFt.toFixed(2)} px/ft · grid = ${rulerFt / 2} ft · click any silhouette)</span>
         <span style="display:inline-flex;align-items:center;gap:6px;">
           <span style="display:inline-block;width:${rulerPx}px;height:4px;border-left:1.5px solid var(--foreground);border-right:1.5px solid var(--foreground);border-bottom:1.5px solid var(--foreground);"></span>
           <span class="mono">${rulerFt} ft</span>
@@ -997,47 +1021,937 @@
       el.addEventListener("click", () => openAircraftModal(el.getAttribute("data-open-type")));
     });
 
+    const heaviest = list.slice().sort((a, b) => b.mtow_lb - a.mtow_lb)[0];
+    const lightest = list.slice().sort((a, b) => a.mtow_lb - b.mtow_lb)[0];
+    const ratio = heaviest.mtow_lb / Math.max(1, lightest.mtow_lb);
+    const headline = ratio > 1.05
+      ? `${heaviest.short_name} is ${ratio >= 10 ? Math.round(ratio).toLocaleString() : ratio.toFixed(1)}× heavier than ${lightest.short_name} at MTOW`
+      : `Matched weight class (${heaviest.mtow_lb.toLocaleString()} lb MTOW)`;
+
     const metrics = [
-      { label: "Wingspan / Rotor", va: a.wingspan_ft, vb: b.wingspan_ft, fmt: (x) => `${x} ft` },
-      { label: "Max Takeoff Weight", va: a.mtow_lb, vb: b.mtow_lb, fmt: (x) => `${x.toLocaleString()} lb` },
-      { label: "Cruise Speed", va: a.cruise_kt, vb: b.cruise_kt, fmt: (x) => `${x} kt` },
-      { label: "Max Range", va: a.range_nm, vb: b.range_nm, fmt: (x) => `${x.toLocaleString()} nm` }
+      { label: "Wingspan / Rotor", val: (s) => s.wingspan_ft || 0, fmt: (x) => `${x} ft` },
+      { label: "Length", val: (s) => s.length_ft || 0, fmt: (x) => `${x} ft` },
+      { label: "Max Takeoff Weight", val: (s) => s.mtow_lb || 0, fmt: (x) => `${x.toLocaleString()} lb` },
+      { label: "Max Range", val: (s) => s.range_nm || 0, fmt: (x) => `${x.toLocaleString()} nm` },
+      { label: "KPSM Runway 16/34 Takeoff Roll", val: (s) => s.takeoff_ft || 0, fmt: (x) => x ? `${x.toLocaleString()} ft` : "VTOL" }
     ];
 
-    const wtRatio = a.mtow_lb >= b.mtow_lb
-      ? `${a.short_name} is ${(a.mtow_lb / Math.max(1, b.mtow_lb)).toFixed(a.mtow_lb / b.mtow_lb >= 10 ? 0 : 1)}× heavier at MTOW`
-      : `${b.short_name} is ${(b.mtow_lb / Math.max(1, a.mtow_lb)).toFixed(b.mtow_lb / a.mtow_lb >= 10 ? 0 : 1)}× heavier at MTOW`;
-
     document.getElementById("scale-bars-stage").innerHTML = `
-      <div style="font-size:13px;font-weight:600;margin-bottom:10px;">${esc(wtRatio)}</div>
-      ${metrics
-        .map((m) => {
-          const hi = Math.max(m.va, m.vb, 1);
-          const pa = Math.max(2, Math.round((m.va / hi) * 100));
-          const pb = Math.max(2, Math.round((m.vb / hi) * 100));
-          return `
-            <div style="margin-bottom:10px;">
-              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
-                <span style="color:var(--muted-foreground);">${m.label}</span>
-                <span class="mono">${m.fmt(m.va)} vs. ${m.fmt(m.vb)}</span>
-              </div>
-              <div class="bar-track" style="margin-bottom:3px;"><div class="bar-fill" style="width:${pa}%;background:${colA};"></div></div>
-              <div class="bar-track"><div class="bar-fill" style="width:${pb}%;background:${colB};"></div></div>
+      <div style="font-size:13px;font-weight:700;margin-bottom:10px;">${esc(headline)}</div>
+      ${metrics.map((m) => {
+        const hi = Math.max(...list.map(m.val), 1);
+        return `
+          <div style="margin-bottom:10px;">
+            <div style="font-size:11.5px;color:var(--muted-foreground);margin-bottom:4px;font-weight:600;">${esc(m.label)}</div>
+            <div style="display:flex;flex-direction:column;gap:4px;">
+              ${list.map((s, idx) => {
+                const v = m.val(s);
+                const pct = v > 0 ? Math.max(2, Math.round((v / hi) * 100)) : 0;
+                const col = `var(${slotTokens[idx % slotTokens.length]})`;
+                return `
+                  <div style="display:grid;grid-template-columns:56px minmax(0,1fr) 82px;gap:6px;align-items:center;">
+                    <span class="mono" style="font-size:11px;font-weight:700;color:${col};">${esc(s.type_code)}</span>
+                    <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col};"></div></div>
+                    <span class="mono" style="font-size:11px;text-align:right;color:var(--foreground);">${esc(m.fmt(v))}</span>
+                  </div>
+                `;
+              }).join("")}
             </div>
-          `;
-        })
-        .join("")}
+          </div>
+        `;
+      }).join("")}
     `;
   }
 
-  /* -------------------- View 3: Patterns Over Time -------------------- */
+  function renderPhotoDirectory(allVisits) {
+    const byTail = new Map();
+    for (const v of allVisits) {
+      if (!v.photo_url) continue;
+      if (!byTail.has(v.tailKey)) byTail.set(v.tailKey, []);
+      byTail.get(v.tailKey).push(v);
+    }
+
+    const hostLabel = (url) => {
+      if (/jetphotos\.com/i.test(url)) return { id: "jetphotos", label: "JetPhotos" };
+      if (/airport-data\.com/i.test(url)) return { id: "airport-data", label: "Airport-Data / Pease Spotter" };
+      if (/airhistory\.net/i.test(url)) return { id: "airhistory", label: "AirHistory.net" };
+      if (/planespotters\.net/i.test(url)) return { id: "airhistory", label: "Planespotters.net" };
+      return { id: "other", label: "External Photo" };
+    };
+
+    const q = state.photoQuery.trim().toLowerCase();
+    const items = Array.from(byTail.entries()).map(([tk, vs]) => {
+      const af = (DATA.airframes && DATA.airframes[tk]) || {};
+      const photoUrl = vs[0].photo_url || af.photo_url;
+      const host = hostLabel(photoUrl);
+      const isForeign = af.registry_country ? !af.registry_country.startsWith("United States") : false;
+      return {
+        tailKey: tk,
+        tail: vs[0].tail,
+        type_code: vs[0].type_code,
+        aircraft: vs[0].aircraft,
+        operator: vs[0].operator,
+        category: vs[0].category,
+        spec: vs[0].spec,
+        photoUrl,
+        host,
+        isForeign,
+        markings: af.markings_livery || vs[0].operator,
+        prior: af.prior_pease_sighting || "",
+        visits: vs
+      };
+    }).filter((it) => {
+      if (state.photoFilter === "jetphotos" && it.host.id !== "jetphotos") return false;
+      if (state.photoFilter === "airport-data" && it.host.id !== "airport-data") return false;
+      if (state.photoFilter === "airhistory" && it.host.id !== "airhistory") return false;
+      if (state.photoFilter === "foreign" && !it.isForeign) return false;
+      if (q) {
+        const hay = `${it.tail || ""} ${it.type_code} ${it.aircraft} ${it.operator} ${it.markings} ${it.prior} ${it.host.label}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).sort((a, b) => b.visits.length - a.visits.length || (a.tail || "ZZZ").localeCompare(b.tail || "ZZZ"));
+
+    document.getElementById("photo-count-label").textContent = `${items.length} of ${byTail.size} photographed airframes`;
+    const grid = document.getElementById("photo-grid");
+    grid.innerHTML = items.map((it) => {
+      const col = getCategoryColor(it.category);
+      const peasePhoto = /topgun|pease|nov 15|aug 11|oct 14|sept 23|june 2020/i.test(it.prior);
+      return `
+        <article class="photo-card">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+            <div style="min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="dot" style="background:${col}"></span>
+                <span class="mono" style="font-weight:700;font-size:15px;">${esc(it.tail || "Reg. unavail.")}</span>
+                <span class="badge mono">${esc(it.type_code)}</span>
+                <span class="badge">${esc(it.host.label)}</span>
+              </div>
+              <div style="font-size:13px;font-weight:600;margin-top:3px;">${esc(it.operator)} · ${esc(it.aircraft)}</div>
+            </div>
+            ${renderAircraftSvg(it.spec.silhouette_kind, { width: 34, height: 34, color: col })}
+          </div>
+          <div style="font-size:12px;color:var(--muted-foreground);line-height:1.45;">
+            <strong>Markings:</strong> ${esc(it.markings)}
+          </div>
+          ${peasePhoto ? `<div class="badge badge-highlight" style="align-self:flex-start;white-space:normal;text-align:left;">📷 ${esc(it.prior)}</div>` : ""}
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--border);margin-top:auto;">
+            <a class="btn btn-sm btn-primary" href="${esc(it.photoUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">View Verified Photo ↗</a>
+            <button class="btn btn-sm" data-open-tail="${esc(it.tailKey)}" type="button">Airframe Dossier ›</button>
+          </div>
+        </article>
+      `;
+    }).join("") || `<div class="panel-body" style="color:var(--muted-foreground);">No photographed airframes match your filter.</div>`;
+
+    grid.querySelectorAll("[data-open-tail]").forEach((btn) => {
+      btn.addEventListener("click", () => openAirframeModal(btn.getAttribute("data-open-tail")));
+    });
+  }
+
+  /* -------------------- View 4: Patterns & Deeper Intelligence -------------------- */
   function renderPatternsView(allVisits) {
+    renderCorridorBridge(allVisits);
+    renderFleetMilestones(allVisits);
+    renderCalendarHeatmap(allVisits);
+    renderDiscoveryCurve(allVisits);
+    renderCrosswindByClass(allVisits);
+    renderWeatherFlightIntel(allVisits);
     renderGanttTimeline(allVisits);
     renderArrivalClock(allVisits);
     renderTurnaroundChart(allVisits);
     renderDailyCadenceChart(allVisits);
     renderRepeatVisitors(allVisits);
     renderContextBaseline();
+  }
+
+  function isMilVisit(v) {
+    return /Air Force|Navy|Marine|Army|Royal Air Force|NATO|Heavy Airlift|Coast Guard/i.test(v.operator || "") ||
+      ["Heavy Military Airlift", "Special Mission & Patrol", "Tactical & Rotorcraft"].includes(v.category);
+  }
+
+  function renderCorridorBridge(allVisits) {
+    let subset = allVisits.slice();
+    if (state.sankeyFilter === "military") subset = subset.filter((v) => isMilVisit(v));
+    else if (state.sankeyFilter === "transatlantic") subset = subset.filter((v) => v.isTransatlantic);
+    else if (state.sankeyFilter === "civil") subset = subset.filter((v) => !isMilVisit(v));
+
+    if (state.sankeyMode === "hubs") {
+      subset = subset.filter((v) => v.isTransatlantic);
+    }
+
+    const subEl = document.getElementById("sankey-sub");
+    if (subEl) {
+      subEl.textContent = state.sankeyMode === "hubs"
+        ? `${subset.length} transatlantic / Middle East visits linking overseas & U.S. hubs through Pease — click any base or flow ribbon`
+        : `${subset.length} visits mapped Origin → Pease Mission Role → Onward Region — click any node or flow ribbon to inspect`;
+    }
+
+    const wrap = document.getElementById("sankey-svg-wrap");
+    const drawer = document.getElementById("corridor-drawer");
+    if (!subset.length) {
+      wrap.innerHTML = `<div class="notice-bar">No visits match the active corridor filter. Switch filter back to <strong>All</strong> or <strong>Transatlantic</strong>.</div>`;
+      drawer.classList.add("hidden");
+      renderCorridorTurnaroundCards(allVisits);
+      return;
+    }
+
+    // Build Left -> Center -> Right keys
+    const rawItems = subset.map((v) => {
+      let oKey, dKey;
+      if (state.sankeyMode === "hubs") {
+        oKey = v.oAp ? v.oAp.short_name : (v.origin ? v.origin.slice(0, 22) : "Local / Start");
+        dKey = v.dAp ? v.dAp.short_name : (v.onward_landing ? v.onward_landing.slice(0, 22) : "Ongoing / Unlogged");
+      } else {
+        oKey = v.oAp ? v.oAp.region : "Local / Start";
+        dKey = v.dAp ? v.dAp.region : "Ongoing / Unlogged";
+      }
+      const mKey = CAT_MAP[v.category]?.short || v.category;
+      return { v, oKey, mKey, dKey };
+    });
+
+    // In hubs mode, consolidate rare 1-visit endpoints beyond top 7 into "Other Origins" / "Other Destinations"
+    const capKeys = (counts, maxN, otherLabel) => {
+      const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      if (sorted.length <= maxN) return new Set(sorted.map((x) => x[0]));
+      return new Set(sorted.slice(0, maxN - 1).map((x) => x[0]));
+    };
+
+    if (state.sankeyMode === "hubs") {
+      const oc = new Map(), dc = new Map();
+      for (const it of rawItems) {
+        oc.set(it.oKey, (oc.get(it.oKey) || 0) + 1);
+        dc.set(it.dKey, (dc.get(it.dKey) || 0) + 1);
+      }
+      const keepO = capKeys(oc, 8, "Other Origins");
+      const keepD = capKeys(dc, 8, "Other Onward");
+      for (const it of rawItems) {
+        if (!keepO.has(it.oKey)) it.oKey = "Other Origins";
+        if (!keepD.has(it.dKey)) it.dKey = "Other Onward";
+      }
+    }
+
+    const colCounts = (field) => {
+      const m = new Map();
+      for (const it of rawItems) m.set(it[field], (m.get(it[field]) || 0) + 1);
+      return Array.from(m.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    };
+
+    const leftEntries = colCounts("oKey");
+    const midEntries = colCounts("mKey");
+    const rightEntries = colCounts("dKey");
+
+    const W = 920;
+    const maxNodes = Math.max(leftEntries.length, midEntries.length, rightEntries.length, 3);
+    const H = Math.max(305, maxNodes * 34 + 62);
+    const padT = 34, padB = 18;
+    const availH = H - padT - padB;
+    const nodeW = 14;
+    const xL = 178, xM = 453, xR = 728;
+
+    const layoutCol = (entries, x) => {
+      const gap = entries.length > 1 ? Math.min(12, Math.max(6, Math.floor((availH * 0.24) / (entries.length - 1)))) : 0;
+      const totalGap = gap * Math.max(0, entries.length - 1);
+      const totalVal = entries.reduce((s, e) => s + e[1], 0);
+      const scaleH = Math.max(40, availH - totalGap);
+      let y = padT;
+      const map = new Map();
+      for (const [key, count] of entries) {
+        const h = Math.max(12, (count / Math.max(1, totalVal)) * scaleH);
+        map.set(key, { key, count, x, y, h, outCursor: y, inCursor: y });
+        y += h + gap;
+      }
+      // Normalize slightly if min-height pushed past bottom
+      const overflow = y - gap - (H - padB);
+      if (overflow > 0) {
+        const factor = (availH - totalGap) / Math.max(1, (y - gap - padT - totalGap));
+        let ny = padT;
+        for (const n of map.values()) {
+          n.y = ny;
+          n.h = Math.max(8, n.h * factor);
+          n.outCursor = ny;
+          n.inCursor = ny;
+          ny += n.h + gap;
+        }
+      }
+      return map;
+    };
+
+    const leftNodes = layoutCol(leftEntries, xL);
+    const midNodes = layoutCol(midEntries, xM);
+    const rightNodes = layoutCol(rightEntries, xR);
+
+    // Aggregate LM and MR ribbons
+    const lmMap = new Map();
+    const mrMap = new Map();
+    for (const it of rawItems) {
+      const k1 = `${it.oKey}|||${it.mKey}`;
+      lmMap.set(k1, (lmMap.get(k1) || 0) + 1);
+      const k2 = `${it.mKey}|||${it.dKey}`;
+      mrMap.set(k2, (mrMap.get(k2) || 0) + 1);
+    }
+
+    const catColorByShort = (shortName) => {
+      const c = CATEGORIES.find((x) => x.short === shortName);
+      return c ? `var(${c.token})` : "var(--primary)";
+    };
+
+    const regionColor = (label) => {
+      if (label === "Europe" || label === "Middle East") return "var(--chart-1)";
+      if (label === "US Domestic") return "var(--chart-2)";
+      if (label === "New England" || label === "Local / Start") return "var(--chart-6)";
+      if (label === "Canada" || label === "Caribbean & Mexico") return "var(--chart-3)";
+      return "var(--muted-foreground)";
+    };
+
+    const focus = state.sankeyFocus;
+    const isItemFocused = (it) => {
+      if (!focus) return true;
+      if (focus.col === "origin") return it.oKey === focus.key;
+      if (focus.col === "mid") return it.mKey === focus.key;
+      if (focus.col === "dest") return it.dKey === focus.key;
+      if (focus.col === "lm") return it.oKey === focus.a && it.mKey === focus.b;
+      if (focus.col === "mr") return it.mKey === focus.a && it.dKey === focus.b;
+      return true;
+    };
+
+    // Build ribbon SVG paths sorted cleanly by source/target Y
+    const lmLinks = Array.from(lmMap.entries())
+      .map(([k, count]) => {
+        const [a, b] = k.split("|||");
+        return { a, b, count, src: leftNodes.get(a), dst: midNodes.get(b) };
+      })
+      .sort((p, q) => p.src.y - q.src.y || p.dst.y - q.dst.y);
+
+    const mrLinks = Array.from(mrMap.entries())
+      .map(([k, count]) => {
+        const [a, b] = k.split("|||");
+        return { a, b, count, src: midNodes.get(a), dst: rightNodes.get(b) };
+      })
+      .sort((p, q) => p.src.y - q.src.y || p.dst.y - q.dst.y);
+
+    const ribbonPath = (x0, y0a, y0b, x1, y1a, y1b) => {
+      const mx = (x0 + x1) / 2;
+      return `M${x0.toFixed(1)},${y0a.toFixed(1)} C${mx.toFixed(1)},${y0a.toFixed(1)} ${mx.toFixed(1)},${y1a.toFixed(1)} ${x1.toFixed(1)},${y1a.toFixed(1)} L${x1.toFixed(1)},${y1b.toFixed(1)} C${mx.toFixed(1)},${y1b.toFixed(1)} ${mx.toFixed(1)},${y0b.toFixed(1)} ${x0.toFixed(1)},${y0b.toFixed(1)} Z`;
+    };
+
+    const lmSvg = lmLinks.map((lk) => {
+      const sh = (lk.count / lk.src.count) * lk.src.h;
+      const dh = (lk.count / lk.dst.count) * lk.dst.h;
+      const y0a = lk.src.outCursor; lk.src.outCursor += sh;
+      const y1a = lk.dst.inCursor; lk.dst.inCursor += dh;
+      const active = !focus ||
+        (focus.col === "origin" && focus.key === lk.a) ||
+        (focus.col === "mid" && focus.key === lk.b) ||
+        (focus.col === "lm" && focus.a === lk.a && focus.b === lk.b) ||
+        (focus.col === "dest" && rawItems.some((it) => it.oKey === lk.a && it.mKey === lk.b && it.dKey === focus.key)) ||
+        (focus.col === "mr" && focus.a === lk.b && rawItems.some((it) => it.oKey === lk.a && it.mKey === lk.b && it.dKey === focus.b));
+      const col = catColorByShort(lk.b);
+      return `<path class="sankey-link" data-sk-col="lm" data-sk-a="${esc(lk.a)}" data-sk-b="${esc(lk.b)}" d="${ribbonPath(lk.src.x + nodeW, y0a, y0a + sh, lk.dst.x, y1a, y1a + dh)}" fill="${col}" fill-opacity="${active ? (focus ? 0.65 : 0.36) : 0.08}"><title>${esc(lk.a)} → ${esc(lk.b)}: ${lk.count} visit${lk.count === 1 ? "" : "s"}</title></path>`;
+    }).join("");
+
+    const mrSvg = mrLinks.map((lk) => {
+      const sh = (lk.count / lk.src.count) * lk.src.h;
+      const dh = (lk.count / lk.dst.count) * lk.dst.h;
+      const y0a = lk.src.outCursor; lk.src.outCursor += sh;
+      const y1a = lk.dst.inCursor; lk.dst.inCursor += dh;
+      const active = !focus ||
+        (focus.col === "mid" && focus.key === lk.a) ||
+        (focus.col === "dest" && focus.key === lk.b) ||
+        (focus.col === "mr" && focus.a === lk.a && focus.b === lk.b) ||
+        (focus.col === "origin" && rawItems.some((it) => it.oKey === focus.key && it.mKey === lk.a && it.dKey === lk.b)) ||
+        (focus.col === "lm" && focus.b === lk.a && rawItems.some((it) => it.oKey === focus.a && it.mKey === lk.a && it.dKey === lk.b));
+      const col = catColorByShort(lk.a);
+      return `<path class="sankey-link" data-sk-col="mr" data-sk-a="${esc(lk.a)}" data-sk-b="${esc(lk.b)}" d="${ribbonPath(lk.src.x + nodeW, y0a, y0a + sh, lk.dst.x, y1a, y1a + dh)}" fill="${col}" fill-opacity="${active ? (focus ? 0.65 : 0.36) : 0.08}"><title>${esc(lk.a)} → ${esc(lk.b)}: ${lk.count} visit${lk.count === 1 ? "" : "s"}</title></path>`;
+    }).join("");
+
+    const drawNodes = (map, colName, labelSide) => Array.from(map.values()).map((n) => {
+      const col = colName === "mid" ? catColorByShort(n.key) : regionColor(n.key);
+      const isSelected = focus && focus.col === colName && focus.key === n.key;
+      const labelY = n.y + n.h / 2 + 4;
+      let labelSvg = "";
+      if (labelSide === "left") {
+        labelSvg = `<text x="${n.x - 8}" y="${labelY.toFixed(1)}" text-anchor="end" font-size="11.5" font-weight="${isSelected ? 700 : 600}" fill="var(--foreground)">${esc(n.key)} <tspan class="mono" fill="var(--muted-foreground)">(${n.count})</tspan></text>`;
+      } else if (labelSide === "right") {
+        labelSvg = `<text x="${n.x + nodeW + 8}" y="${labelY.toFixed(1)}" text-anchor="start" font-size="11.5" font-weight="${isSelected ? 700 : 600}" fill="var(--foreground)">${esc(n.key)} <tspan class="mono" fill="var(--muted-foreground)">(${n.count})</tspan></text>`;
+      } else {
+        labelSvg = `<text x="${n.x + nodeW / 2}" y="${labelY.toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground)" stroke="var(--card)" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${esc(n.key)} (${n.count})</text>`;
+      }
+      return `
+        <g class="sankey-node" data-sk-col="${colName}" data-sk-key="${esc(n.key)}">
+          <rect x="${n.x}" y="${n.y.toFixed(1)}" width="${nodeW}" height="${n.h.toFixed(1)}" rx="3" fill="${col}" stroke="${isSelected ? "var(--foreground)" : "none"}" stroke-width="${isSelected ? 2 : 0}" />
+          ${labelSvg}
+        </g>
+      `;
+    }).join("");
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:680px;height:auto;display:block;" role="img" aria-label="Origin to Pease to Onward corridor flow Sankey diagram">
+        <text x="${xL + nodeW}" y="18" text-anchor="end" font-size="11" font-weight="700" fill="var(--muted-foreground)" class="mono">ORIGIN (${state.sankeyMode === "hubs" ? "HUBS" : "REGIONS"})</text>
+        <text x="${xM + nodeW / 2}" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="var(--primary)" class="mono">PEASE (KPSM) · MISSION ROLE</text>
+        <text x="${xR}" y="18" text-anchor="start" font-size="11" font-weight="700" fill="var(--muted-foreground)" class="mono">ONWARD DESTINATION</text>
+        ${lmSvg}
+        ${mrSvg}
+        ${drawNodes(leftNodes, "origin", "left")}
+        ${drawNodes(midNodes, "mid", "center")}
+        ${drawNodes(rightNodes, "dest", "right")}
+      </svg>
+    `;
+
+    // Click handlers on nodes & ribbons
+    wrap.querySelectorAll(".sankey-node").forEach((el) => {
+      el.addEventListener("click", () => {
+        const col = el.getAttribute("data-sk-col");
+        const key = el.getAttribute("data-sk-key");
+        if (state.sankeyFocus && state.sankeyFocus.col === col && state.sankeyFocus.key === key) {
+          state.sankeyFocus = null;
+        } else {
+          state.sankeyFocus = { col, key };
+        }
+        renderCorridorBridge(allVisits);
+      });
+    });
+    wrap.querySelectorAll(".sankey-link").forEach((el) => {
+      el.addEventListener("click", () => {
+        const col = el.getAttribute("data-sk-col");
+        const a = el.getAttribute("data-sk-a");
+        const b = el.getAttribute("data-sk-b");
+        if (state.sankeyFocus && state.sankeyFocus.col === col && state.sankeyFocus.a === a && state.sankeyFocus.b === b) {
+          state.sankeyFocus = null;
+        } else {
+          state.sankeyFocus = { col, a, b };
+        }
+        renderCorridorBridge(allVisits);
+      });
+    });
+
+    // Corridor detail drawer when focused
+    if (focus) {
+      const matched = rawItems.filter(isItemFocused).map((it) => it.v);
+      const durs = matched.map((v) => v.durMin).filter((x) => x != null).sort((a, b) => a - b);
+      const medDur = durs.length ? durs[Math.floor(durs.length / 2)] : null;
+      const focusLabel = focus.col === "lm" || focus.col === "mr"
+        ? `${focus.a} → ${focus.b}`
+        : `${focus.col === "origin" ? "Origin" : focus.col === "dest" ? "Onward" : "Pease Role"}: ${focus.key}`;
+      drawer.classList.remove("hidden");
+      drawer.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <div>
+            <strong>${esc(focusLabel)}</strong>
+            <span class="mono" style="font-size:12px;color:var(--muted-foreground);margin-left:8px;">${matched.length} visit${matched.length === 1 ? "" : "s"} · Median stay: ${formatDuration(medDur)}</span>
+          </div>
+          <button class="btn btn-sm" id="btn-clear-sankey" type="button">Clear Selection</button>
+        </div>
+        <div class="tail-pill-row">
+          ${matched.slice(0, 18).map((v) => {
+            const o = v.oAp ? v.oAp.code : "Local";
+            const d = v.dAp ? v.dAp.code : "—";
+            return `<button class="tail-pill" data-open-visit="${esc(v.visit_id)}" type="button">${esc(v.tail || v.type_code)} <span style="font-weight:400;color:var(--muted-foreground);">${esc(o)}→${esc(d)}</span></button>`;
+          }).join("")}
+          ${matched.length > 18 ? `<span class="panel-sub">+${matched.length - 18} more</span>` : ""}
+        </div>
+      `;
+      document.getElementById("btn-clear-sankey").addEventListener("click", () => {
+        state.sankeyFocus = null;
+        renderCorridorBridge(allVisits);
+      });
+      drawer.querySelectorAll("[data-open-visit]").forEach((b) => {
+        b.addEventListener("click", () => openVisitModal(b.getAttribute("data-open-visit")));
+      });
+    } else {
+      drawer.classList.add("hidden");
+    }
+
+    renderCorridorTurnaroundCards(allVisits);
+  }
+
+  function renderCorridorTurnaroundCards(allVisits) {
+    const isIntl = (r) => r === "Europe" || r === "Middle East";
+    const groups = [
+      {
+        title: "Westbound Transatlantic",
+        sub: "Europe / ME → KPSM → US",
+        items: allVisits.filter((v) => isIntl(v.oAp?.region))
+      },
+      {
+        title: "Eastbound Transatlantic",
+        sub: "US / Canada → KPSM → Europe",
+        items: allVisits.filter((v) => !isIntl(v.oAp?.region) && isIntl(v.dAp?.region))
+      },
+      {
+        title: "Domestic Cross-Country",
+        sub: "US Domestic ↔ KPSM",
+        items: allVisits.filter((v) => !v.isTransatlantic && (v.oAp?.region === "US Domestic" || v.dAp?.region === "US Domestic"))
+      },
+      {
+        title: "New England & Local",
+        sub: "Regional / local training",
+        items: allVisits.filter((v) => !v.isTransatlantic && v.oAp?.region !== "US Domestic" && v.dAp?.region !== "US Domestic")
+      }
+    ];
+
+    document.getElementById("corridor-turnaround-strip").innerHTML = groups.map((g) => {
+      const durs = g.items.map((v) => v.durMin).filter((x) => x != null).sort((a, b) => a - b);
+      const med = durs.length ? durs[Math.floor(durs.length / 2)] : null;
+      const ovn = durs.length ? Math.round((durs.filter((d) => d >= 360).length / durs.length) * 100) : 0;
+      const avgNm = g.items.length ? Math.round(g.items.reduce((s, v) => s + v.inNm + v.outNm, 0) / g.items.length) : 0;
+      return `
+        <div class="corridor-kpi">
+          <div style="font-size:11.5px;font-weight:700;color:var(--foreground);">${esc(g.title)}</div>
+          <div style="font-size:11px;color:var(--muted-foreground);margin-bottom:6px;">${esc(g.sub)}</div>
+          <div class="mono" style="font-size:18px;font-weight:700;">${g.items.length} <span style="font-size:11.5px;font-weight:500;color:var(--muted-foreground);">visits</span></div>
+          <div class="mono" style="font-size:11.5px;color:var(--muted-foreground);margin-top:4px;">Med. stay ${formatDuration(med)} · ${ovn}% overnight</div>
+          <div class="mono" style="font-size:11px;color:var(--muted-foreground);">Avg tracked: ${avgNm.toLocaleString()} nm</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderFleetMilestones(allVisits) {
+    const tailCounts = new Map();
+    const tailCallsigns = new Map();
+    const tailPrefixes = new Map();
+    for (const v of allVisits) {
+      const tk = v.tailKey;
+      tailCounts.set(tk, (tailCounts.get(tk) || 0) + 1);
+      if (v.inbound) {
+        if (!tailCallsigns.has(tk)) tailCallsigns.set(tk, new Set());
+        tailCallsigns.get(tk).add(v.inbound);
+      }
+      if (v.callsignPrefix && v.callsignPrefix !== "N-REG") {
+        if (!tailPrefixes.has(tk)) tailPrefixes.set(tk, new Set());
+        tailPrefixes.get(tk).add(v.callsignPrefix);
+      }
+    }
+
+    const uniqueTails = (pred) => Array.from(new Set(allVisits.filter(pred).map((v) => v.tail).filter(Boolean))).sort();
+
+    // 1. NATO SAC Pápa C-17As (known fixed 3-airframe fleet)
+    const natoFleet = ["08-0001", "08-0002", "08-0003"];
+    const natoSeen = natoFleet.filter((t) => tailCounts.has(t));
+
+    // 2. USAF C-17A Fleet
+    const usafC17s = uniqueTails((v) => v.type_code === "C17" && /U\.S\. Air Force/i.test(v.operator));
+    const usafC17Visits = allVisits.filter((v) => v.type_code === "C17" && /U\.S\. Air Force/i.test(v.operator)).length;
+
+    // 3. Atlas Air Widebodies + Callsign-Switch Radar
+    const atlasTails = uniqueTails((v) => /Atlas Air/i.test(v.operator));
+    const switchedTails = Array.from(tailPrefixes.entries())
+      .filter(([, s]) => s.size > 1)
+      .map(([tk, s]) => `${tk} (${Array.from(s).join(" ↔ ")})`);
+
+    // 4. U.S. Navy & USMC Maritime / Logistics
+    const navyTails = uniqueTails((v) => /U\.S\. Navy|U\.S\. Marine/i.test(v.operator));
+
+    // 5. Allied, Foreign-Registered & Swiss Factory Deliveries
+    const foreignTails = uniqueTails((v) => {
+      const af = DATA.airframes && DATA.airframes[v.tailKey];
+      return (af && !af.registry_country.startsWith("United States")) || v.tail === "N141PS";
+    });
+
+    // 6. NetJets Global & Army PAT / Guard
+    const netjetsTails = uniqueTails((v) => /NetJets/i.test(v.operator));
+    const armyTails = uniqueTails((v) => /U\.S\. Army/i.test(v.operator));
+
+    const pillBtn = (tail) => {
+      const cnt = tailCounts.get(tail) || 0;
+      if (!cnt) return `<span class="tail-pill unseen" title="Not yet logged in this archive">${esc(tail)}</span>`;
+      return `<button class="tail-pill" data-open-tail="${esc(tail)}" type="button">${esc(tail)}${cnt > 1 ? ` <span style="color:var(--primary);">${cnt}×</span>` : ""}</button>`;
+    };
+
+    const cards = [
+      {
+        title: "NATO SAC Heavy Airlift Wing (Pápa AB)",
+        badge: `${natoSeen.length} / 3 fleet seen`,
+        color: "var(--chart-1)",
+        pct: Math.round((natoSeen.length / 3) * 100),
+        desc: "12-nation NATO consortium sharing three Hungary-registered C-17As (SAC-01/02/03). Dashed pills show remaining unlogged airframes.",
+        pills: natoFleet.map(pillBtn).join("")
+      },
+      {
+        title: "USAF C-17A Globemaster III Pipeline",
+        badge: `${usafC17s.length} tails · ${usafC17Visits} visits`,
+        color: "var(--chart-1)",
+        pct: Math.min(100, Math.round((usafC17s.length / 20) * 100)),
+        desc: "Active-duty, Reserve, and ANG airlifters spanning FY1994–FY2010 procurement blocks feeding Ramstein, Rota, Mildenhall & Prestwick.",
+        pills: usafC17s.map(pillBtn).join("")
+      },
+      {
+        title: "Atlas Air Widebody Bridge & Callsign Switches",
+        badge: `${atlasTails.length} widebodies`,
+        color: "var(--chart-4)",
+        pct: Math.min(100, atlasTails.length * 25),
+        desc: switchedTails.length
+          ? `Callsign-prefix switches observed in log: ${switchedTails.join("; ")}. (Same airframe flying under GTI, CMB & 5Y.)`
+          : "747-400 and 767-300 charter/freight widebodies linking Ramstein, Nuremberg, and Abu Dhabi.",
+        pills: atlasTails.map(pillBtn).join("")
+      },
+      {
+        title: "U.S. Navy & Marine Corps Maritime / Airlift",
+        badge: `${navyTails.length} BuNos`,
+        color: "var(--chart-2)",
+        pct: Math.min(100, navyTails.length * 25),
+        desc: "P-8A Poseidon maritime patrol (Jacksonville), C-40A Clipper, C-130T Hercules & USMC KC-130J tanker/transports.",
+        pills: navyTails.map(pillBtn).join("")
+      },
+      {
+        title: "Allied, Foreign & Swiss Factory Deliveries",
+        badge: `${foreignTails.length} airframes`,
+        color: "var(--chart-3)",
+        pct: Math.min(100, foreignTails.length * 16),
+        desc: "RAF A400M (Brize Norton), NATO/Hungary C-17, Austrian Falcon 2000LX, Canadian charters, and Pilatus PC-12 PRO N141PS via Qaqortoq.",
+        pills: foreignTails.map(pillBtn).join("")
+      },
+      {
+        title: "NetJets Global & U.S. Army PAT / Guard",
+        badge: `${netjetsTails.length} Globals · ${armyTails.length} Army`,
+        color: "var(--chart-5)",
+        pct: Math.min(100, (netjetsTails.length + armyTails.length) * 8),
+        desc: "Ultra-long-range NetJets Global 5500/7500 hops alongside Army Priority Air Transport (PAT/WING) & New England UH-60M Black Hawks.",
+        pills: [...netjetsTails, ...armyTails].map(pillBtn).join("")
+      }
+    ];
+
+    const grid = document.getElementById("fleet-milestones-grid");
+    grid.innerHTML = cards.map((c) => `
+      <div class="milestone-card">
+        <div class="milestone-card-head">
+          <div style="font-size:13.5px;font-weight:700;line-height:1.25;">${esc(c.title)}</div>
+          <span class="badge mono" style="flex-shrink:0;">${esc(c.badge)}</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:${c.pct}%;background:${c.color};"></div></div>
+        <div style="font-size:12px;color:var(--muted-foreground);line-height:1.48;">${esc(c.desc)}</div>
+        <div class="tail-pill-row">${c.pills}</div>
+      </div>
+    `).join("");
+
+    grid.querySelectorAll("[data-open-tail]").forEach((btn) => {
+      btn.addEventListener("click", () => openAirframeModal(btn.getAttribute("data-open-tail")));
+    });
+  }
+
+  function renderCalendarHeatmap(allVisits) {
+    const byDate = new Map();
+    for (const v of allVisits) {
+      if (!v.dateKey) continue;
+      if (!byDate.has(v.dateKey)) byDate.set(v.dateKey, []);
+      byDate.get(v.dateKey).push(v);
+    }
+    const dates = Array.from(byDate.keys()).sort();
+    if (!dates.length) return;
+
+    const months = Array.from(new Set(dates.map((d) => d.slice(0, 7)))).sort();
+    const maxCount = Math.max(...Array.from(byDate.values()).map((a) => a.length), 1);
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const dowLabels = ["S", "M", "T", "W", "T", "F", "S"];
+
+    const monthSvgs = months.map((ym) => {
+      const [yr, mo] = ym.split("-").map(Number);
+      const firstDow = new Date(Date.UTC(yr, mo - 1, 1)).getUTCDay();
+      const daysInMo = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+      const cellW = 30, cellH = 26, gap = 4;
+      const weeks = Math.ceil((firstDow + daysInMo) / 7);
+      const svgW = 7 * (cellW + gap) + 4;
+      const svgH = 38 + weeks * (cellH + gap);
+
+      const dows = dowLabels.map((l, i) => `<text x="${2 + i * (cellW + gap) + cellW / 2}" y="30" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" class="mono">${l}</text>`).join("");
+      let cells = "";
+      for (let day = 1; day <= daysInMo; day++) {
+        const idx = firstDow + day - 1;
+        const col = idx % 7;
+        const row = Math.floor(idx / 7);
+        const key = `${yr}-${String(mo).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const list = byDate.get(key) || [];
+        const cnt = list.length;
+        const x = 2 + col * (cellW + gap);
+        const y = 36 + row * (cellH + gap);
+        const alpha = cnt === 0 ? 0 : (0.22 + 0.78 * (cnt / maxCount));
+        const isSel = state.calSelectedDay === key;
+        const fill = cnt > 0 ? "var(--chart-1)" : "var(--background)";
+        const textFill = cnt > 0 && alpha > 0.55 ? "#ffffff" : (cnt > 0 ? "var(--foreground)" : "var(--muted-foreground)");
+        cells += `
+          <g class="cal-day-cell" data-cal-day="${key}">
+            <rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" rx="5" fill="${fill}" fill-opacity="${cnt > 0 ? alpha.toFixed(2) : 1}" stroke="${isSel ? "var(--warning)" : "var(--border)"}" stroke-width="${isSel ? 2.2 : 1}">
+              <title>${key}: ${cnt} visit${cnt === 1 ? "" : "s"}</title>
+            </rect>
+            <text x="${x + cellW / 2}" y="${y + 11}" text-anchor="middle" font-size="10" font-weight="${cnt > 0 ? 700 : 400}" fill="${textFill}" class="mono">${day}</text>
+            ${cnt > 0 ? `<text x="${x + cellW / 2}" y="${y + 22}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${textFill}" class="mono">${cnt}×</text>` : ""}
+          </g>
+        `;
+      }
+
+      return `
+        <div>
+          <svg viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" style="max-width:100%;height:auto;display:block;">
+            <text x="2" y="14" font-size="12.5" font-weight="700" fill="var(--foreground)">${monthNames[mo - 1]} ${yr}</text>
+            <text x="${svgW - 2}" y="14" text-anchor="end" font-size="11" fill="var(--muted-foreground)" class="mono">${dates.filter((d) => d.startsWith(ym)).reduce((s, d) => s + byDate.get(d).length, 0)} visits</text>
+            ${dows}
+            ${cells}
+          </svg>
+        </div>
+      `;
+    }).join("");
+
+    const wrap = document.getElementById("calendar-heatmap-wrap");
+    wrap.innerHTML = `
+      <div class="cal-month-grid">${monthSvgs}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:11.5px;color:var(--muted-foreground);">
+        <span>Peak day: <strong class="mono">${maxCount} visits</strong> · Active days: <strong class="mono">${dates.length}</strong></span>
+        <span style="display:inline-flex;align-items:center;gap:4px;">
+          Less
+          <span style="width:11px;height:11px;border-radius:3px;border:1px solid var(--border);background:var(--background);display:inline-block;"></span>
+          <span style="width:11px;height:11px;border-radius:3px;background:var(--chart-1);opacity:0.35;display:inline-block;"></span>
+          <span style="width:11px;height:11px;border-radius:3px;background:var(--chart-1);opacity:0.65;display:inline-block;"></span>
+          <span style="width:11px;height:11px;border-radius:3px;background:var(--chart-1);display:inline-block;"></span>
+          More
+        </span>
+      </div>
+    `;
+
+    wrap.querySelectorAll("[data-cal-day]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const day = el.getAttribute("data-cal-day");
+        if (!byDate.has(day)) return;
+        state.calSelectedDay = state.calSelectedDay === day ? null : day;
+        renderCalendarHeatmap(allVisits);
+      });
+    });
+
+    const detail = document.getElementById("calendar-day-detail");
+    if (state.calSelectedDay && byDate.has(state.calSelectedDay)) {
+      const list = byDate.get(state.calSelectedDay).slice().sort((a, b) => (a.stamp || "").localeCompare(b.stamp || ""));
+      detail.classList.remove("hidden");
+      detail.innerHTML = `
+        <div class="prose-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <strong class="mono">${esc(state.calSelectedDay)} · ${list.length} visit${list.length === 1 ? "" : "s"}</strong>
+            <button class="btn btn-sm" id="btn-close-cal-day" type="button">Close</button>
+          </div>
+          <div class="tail-pill-row">
+            ${list.map((v) => `<button class="tail-pill" data-open-visit="${esc(v.visit_id)}" type="button">${esc((v.stamp || "").slice(11, 16))} · ${esc(v.tail || v.type_code)} <span style="font-weight:400;color:var(--muted-foreground);">(${esc(v.type_code)})</span></button>`).join("")}
+          </div>
+        </div>
+      `;
+      document.getElementById("btn-close-cal-day").addEventListener("click", () => {
+        state.calSelectedDay = null;
+        renderCalendarHeatmap(allVisits);
+      });
+      detail.querySelectorAll("[data-open-visit]").forEach((b) => {
+        b.addEventListener("click", () => openVisitModal(b.getAttribute("data-open-visit")));
+      });
+    } else {
+      detail.classList.add("hidden");
+    }
+  }
+
+  function renderDiscoveryCurve(allVisits) {
+    const chrono = allVisits.slice().sort((a, b) => (a.stamp || "").localeCompare(b.stamp || ""));
+    const seen = new Set();
+    const byDay = new Map();
+    let totalNew = 0, totalReturn = 0;
+
+    for (const v of chrono) {
+      if (!v.dateKey) continue;
+      if (!byDay.has(v.dateKey)) byDay.set(v.dateKey, { date: v.dateKey, newCnt: 0, retCnt: 0 });
+      const entry = byDay.get(v.dateKey);
+      if (seen.has(v.tailKey)) {
+        entry.retCnt += 1;
+        totalReturn += 1;
+      } else {
+        seen.add(v.tailKey);
+        entry.newCnt += 1;
+        totalNew += 1;
+      }
+    }
+
+    const days = Array.from(byDay.values());
+    const retPct = allVisits.length ? Math.round((totalReturn / allVisits.length) * 100) : 0;
+    const sub = document.getElementById("discovery-sub");
+    if (sub) {
+      sub.textContent = `${totalNew} first-time airframe sightings · ${totalReturn} return visits (${retPct}% repeat share)`;
+    }
+
+    const W = 500, H = 240, padL = 32, padR = 16, padT = 38, padB = 34;
+    const cw = W - padL - padR, ch = H - padT - padB;
+    const maxV = Math.max(...days.map((d) => d.newCnt + d.retCnt), 1);
+    const step = cw / Math.max(1, days.length);
+    const bw = Math.min(28, step * 0.68);
+
+    const bars = days.map((d, i) => {
+      const cx = padL + i * step + step / 2;
+      const newH = (d.newCnt / maxV) * ch;
+      const retH = (d.retCnt / maxV) * ch;
+      const newY = padT + ch - newH;
+      const retY = newY - retH;
+      const showLbl = days.length <= 16 || i % Math.ceil(days.length / 10) === 0;
+      return `
+        ${d.newCnt ? `<rect x="${(cx - bw / 2).toFixed(1)}" y="${newY.toFixed(1)}" width="${bw.toFixed(1)}" height="${newH.toFixed(1)}" rx="2" fill="var(--chart-1)" opacity="0.88"><title>${d.date}: ${d.newCnt} new airframe${d.newCnt === 1 ? "" : "s"}</title></rect>` : ""}
+        ${d.retCnt ? `<rect x="${(cx - bw / 2).toFixed(1)}" y="${retY.toFixed(1)}" width="${bw.toFixed(1)}" height="${retH.toFixed(1)}" rx="2" fill="var(--chart-3)" opacity="0.92"><title>${d.date}: ${d.retCnt} returning airframe${d.retCnt === 1 ? "" : "s"}</title></rect>` : ""}
+        ${d.retCnt ? `<text x="${cx.toFixed(1)}" y="${(retY - 4).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--chart-3)" class="mono">+${d.retCnt}</text>` : ""}
+        ${showLbl ? `<text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" class="mono">${d.date.slice(5)}</text>` : ""}
+      `;
+    }).join("");
+
+    document.getElementById("discovery-curve-wrap").innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:360px;height:auto;display:block;">
+        <line x1="${padL}" y1="${padT + ch}" x2="${W - padR}" y2="${padT + ch}" stroke="var(--border)" />
+        <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="var(--border)" stroke-dasharray="2 3" />
+        <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" font-size="10.5" fill="var(--muted-foreground)" class="mono">${maxV}</text>
+        <text x="${padL - 6}" y="${padT + ch + 4}" text-anchor="end" font-size="10.5" fill="var(--muted-foreground)" class="mono">0</text>
+        ${bars}
+        <rect x="${padL}" y="6" width="10" height="10" rx="2" fill="var(--chart-1)" />
+        <text x="${padL + 14}" y="15" font-size="11" fill="var(--muted-foreground)">New Airframe (${totalNew})</text>
+        <rect x="${padL + 135}" y="6" width="10" height="10" rx="2" fill="var(--chart-3)" />
+        <text x="${padL + 149}" y="15" font-size="11" fill="var(--muted-foreground)">Returning Airframe (${totalReturn})</text>
+      </svg>
+    `;
+  }
+
+  function renderCrosswindByClass(allVisits) {
+    const matched = allVisits.filter((v) => v.weather && v.weather.crosswind_kt != null);
+    const maxXw = Math.max(16, Math.ceil(Math.max(...matched.map((v) => v.weather.crosswind_kt), 14) / 2) * 2);
+
+    const W = 520, rowH = 34, padL = 128, padR = 26, padT = 22, padB = 34;
+    const H = padT + CATEGORIES.length * rowH + padB;
+    const cw = W - padL - padR;
+    const xOf = (kt) => padL + (kt / maxXw) * cw;
+
+    const gridTicks = [0, 4, 8, 12, maxXw].filter((v, idx, arr) => arr.indexOf(v) === idx);
+    const gridSvg = gridTicks.map((t) => {
+      const x = xOf(t);
+      return `
+        <line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="var(--border)" stroke-dasharray="${t === 0 ? "" : "2 3"}" />
+        <text x="${x.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" class="mono">${t} kt</text>
+      `;
+    }).join("");
+
+    const rowsSvg = CATEGORIES.map((c, idx) => {
+      const cy = padT + idx * rowH + rowH / 2;
+      const items = matched.filter((v) => v.category === c.name).sort((a, b) => a.weather.crosswind_kt - b.weather.crosswind_kt);
+      const col = `var(${c.token})`;
+      if (!items.length) {
+        return `<text x="${padL - 8}" y="${cy + 4}" text-anchor="end" font-size="11.5" fill="var(--muted-foreground)">${esc(c.short)}</text>`;
+      }
+      const xMin = xOf(items[0].weather.crosswind_kt);
+      const xMax = xOf(items[items.length - 1].weather.crosswind_kt);
+      const medVal = items[Math.floor(items.length / 2)].weather.crosswind_kt;
+      const xMed = xOf(medVal);
+
+      const dots = items.map((v, j) => {
+        const dx = xOf(v.weather.crosswind_kt);
+        const jitter = ((j % 3) - 1) * 3.5;
+        return `<circle cx="${dx.toFixed(1)}" cy="${(cy + jitter).toFixed(1)}" r="4.2" fill="${col}" fill-opacity="0.82" stroke="var(--card)" stroke-width="1" style="cursor:pointer;" data-jump-rwy="${esc(v.visit_id)}"><title>${esc(v.tail || v.type_code)} (${esc(v.type_code)}) · ${v.weather.crosswind_kt.toFixed(1)} kt crosswind (${esc(v.stamp)} ET)</title></circle>`;
+      }).join("");
+
+      return `
+        <text x="${padL - 8}" y="${cy + 4}" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--foreground)">${esc(c.short)}</text>
+        <line x1="${xMin.toFixed(1)}" y1="${cy}" x2="${xMax.toFixed(1)}" y2="${cy}" stroke="${col}" stroke-width="3" stroke-opacity="0.32" stroke-linecap="round" />
+        <line x1="${xMed.toFixed(1)}" y1="${cy - 8}" x2="${xMed.toFixed(1)}" y2="${cy + 8}" stroke="var(--foreground)" stroke-width="2" />
+        ${dots}
+      `;
+    }).join("");
+
+    const wrap = document.getElementById("crosswind-class-wrap");
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:360px;height:auto;display:block;">
+        ${gridSvg}
+        <line x1="${xOf(10).toFixed(1)}" y1="${padT}" x2="${xOf(10).toFixed(1)}" y2="${H - padB}" stroke="var(--warning)" stroke-width="1.2" stroke-dasharray="4 3" />
+        <text x="${xOf(10).toFixed(1)}" y="${padT - 5}" text-anchor="middle" font-size="10" fill="var(--warning)" class="mono">10 kt xwind</text>
+        ${rowsSvg}
+      </svg>
+      <div style="font-size:11.5px;color:var(--muted-foreground);margin-top:4px;">Vertical bar = class median crosswind · Click any dot to open that visit on Runway 16/34.</div>
+    `;
+
+    wrap.querySelectorAll("[data-jump-rwy]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const vid = el.getAttribute("data-jump-rwy");
+        const v = allVisits.find((x) => x.visit_id === vid);
+        if (!v) return;
+        state.rwyVisitId = v.visit_id;
+        state.rwyAircraft = v.type_code;
+        switchTab("airfield");
+      });
+    });
+  }
+
+  function renderWeatherFlightIntel(allVisits) {
+    const fcats = [
+      { key: "VFR", label: "VFR (Ceiling >3,000 ft & Vis >5 mi)", color: "var(--success)" },
+      { key: "MVFR", label: "MVFR (1,000–3,000 ft or 3–5 mi)", color: "var(--chart-1)" },
+      { key: "IFR", label: "IFR (500–999 ft or 1–3 mi)", color: "var(--warning)" },
+      { key: "LIFR", label: "LIFR (<500 ft or <1 mi)", color: "var(--error)" },
+      { key: "TEMP_WIND_ONLY", label: "Temp & Wind Obs Only (no ceiling/vis field)", color: "var(--muted-foreground)" }
+    ];
+    const counts = Object.fromEntries(fcats.map((c) => [c.key, 0]));
+    let noObs = 0;
+    const byMonth = new Map();
+
+    for (const v of allVisits) {
+      if (!v.weather) {
+        noObs += 1;
+        continue;
+      }
+      const fc = v.weather.flight_cat || "TEMP_WIND_ONLY";
+      counts[fc] = (counts[fc] || 0) + 1;
+      const ym = (v.dateKey || "").slice(0, 7);
+      if (ym) {
+        if (!byMonth.has(ym)) byMonth.set(ym, { ym, r34: 0, r16: 0, calm: 0, temps: [], winds: [] });
+        const m = byMonth.get(ym);
+        if (v.weather.favored_runway === "34") m.r34 += 1;
+        else if (v.weather.favored_runway === "16") m.r16 += 1;
+        else m.calm += 1;
+        if (v.weather.temperature_f != null) m.temps.push(v.weather.temperature_f);
+        if (v.weather.wind_knots != null) m.winds.push(v.weather.wind_knots);
+      }
+    }
+
+    const totalMatched = allVisits.length - noObs;
+    const months = Array.from(byMonth.values()).sort((a, b) => a.ym.localeCompare(b.ym));
+
+    document.getElementById("wx-intel-wrap").innerHTML = `
+      <div style="font-size:12px;font-weight:700;margin-bottom:8px;">FAA Flight Category at Visit Time (${totalMatched} matched · ${noObs} blank)</div>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:14px;">
+        ${fcats.filter((c) => counts[c.key] > 0 || c.key === "VFR" || c.key === "MVFR" || c.key === "IFR").map((c) => {
+          const n = counts[c.key] || 0;
+          const pct = totalMatched ? Math.round((n / totalMatched) * 100) : 0;
+          return `
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:2px;">
+                <span style="color:var(--muted-foreground);">${esc(c.label)}</span>
+                <span class="mono" style="font-weight:600;">${n} (${pct}%)</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${c.color};"></div></div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+
+      <div style="font-size:12px;font-weight:700;margin-bottom:8px;">Monthly Runway 34 vs. Runway 16 Wind Axis Trend</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
+        ${months.map((m) => {
+          const tot = Math.max(1, m.r34 + m.r16 + m.calm);
+          const p34 = Math.round((m.r34 / tot) * 100);
+          const p16 = Math.round((m.r16 / tot) * 100);
+          const pC = Math.max(0, 100 - p34 - p16);
+          const avgT = m.temps.length ? (m.temps.reduce((a, b) => a + b, 0) / m.temps.length).toFixed(1) : "—";
+          return `
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px;">
+                <strong class="mono">${esc(m.ym)}</strong>
+                <span class="mono" style="color:var(--muted-foreground);">Rwy34 ${p34}% · Rwy16 ${p16}% · Calm ${pC}% · Avg ${avgT}°F</span>
+              </div>
+              <div style="display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--border);">
+                <div style="width:${p34}%;background:var(--chart-1);" title="Runway 34 wind-favored: ${m.r34}"></div>
+                <div style="width:${p16}%;background:var(--chart-2);" title="Runway 16 wind-favored: ${m.r16}"></div>
+                <div style="width:${pC}%;background:var(--muted-foreground);opacity:0.45;" title="Calm (<3 kt): ${m.calm}"></div>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+      <div class="notice-bar">
+        Early IEM hourly archive rows hold temp &amp; wind without sky layers; running <code>sync_all.py --fetch-iem</code> automatically captures full METAR ceilings &amp; visibility for every new month so seasonal Rwy 34 (winter NW) → Rwy 16 (spring/summer sea breeze) shifts appear here automatically.
+      </div>
+    `;
   }
 
   function renderGanttTimeline(allVisits) {
@@ -1671,6 +2585,163 @@
     renderCallsignDecoder(allVisits);
   }
 
+  function renderGeoApproachMap(spec, visit, wx, col) {
+    // Local equirectangular projection centered on KPSM (43.0779N, -70.8233W)
+    const W = 680, H = 344;
+    const cLat = 43.0779, cLon = -70.8233;
+    const cosLat = Math.cos((cLat * Math.PI) / 180);
+    // ~9.2 nm E-W by ~4.7 nm N-S window -> crisp airfield + Great Bay + Portsmouth Harbor
+    const pxPerDegLat = 2900;
+    const proj = (lat, lon) => [
+      W * 0.5 + (lon - cLon) * cosLat * pxPerDegLat,
+      H * 0.5 - (lat - cLat) * pxPerDegLat
+    ];
+    const polyPts = (coords) => coords.map(([la, lo]) => proj(la, lo).map((v) => v.toFixed(1)).join(",")).join(" ");
+
+    // Simplified authentic Seacoast water geometry (Great Bay, Little Bay, Piscataqua River, Portsmouth Harbor)
+    const greatBay = [
+      [43.025, -70.935], [43.070, -70.935], [43.108, -70.895], [43.122, -70.870],
+      [43.116, -70.858], [43.095, -70.866], [43.078, -70.858], [43.060, -70.865],
+      [43.046, -70.885], [43.025, -70.900]
+    ];
+    const piscataqua = [
+      [43.136, -70.875], [43.136, -70.840], [43.115, -70.822], [43.100, -70.790],
+      [43.088, -70.758], [43.072, -70.720], [43.040, -70.715], [43.040, -70.700],
+      [43.136, -70.700], [43.136, -70.745], [43.104, -70.768], [43.092, -70.808],
+      [43.112, -70.846], [43.124, -70.868]
+    ];
+    const greatBog = [
+      [43.044, -70.818], [43.050, -70.802], [43.040, -70.794], [43.030, -70.806], [43.034, -70.820]
+    ];
+    const i95 = [
+      [43.020, -70.810], [43.058, -70.792], [43.082, -70.778], [43.102, -70.768], [43.135, -70.752]
+    ];
+    const spaulding = [
+      [43.072, -70.785], [43.092, -70.808], [43.115, -70.838], [43.135, -70.860]
+    ];
+
+    // Exact KPSM Runway 16 (NNW) to Runway 34 (SSE) GPS thresholds (11,321 ft, True 164°/344°)
+    const [r16x, r16y] = proj(43.0928, -70.8295);
+    const [r34x, r34y] = proj(43.0631, -70.8170);
+    const [cx, cy] = proj(cLat, cLon);
+    const dx = r34x - r16x, dy = r34y - r16y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+
+    // 1 nm in pixels (1 deg lat = 60 nm)
+    const pxPerNm = pxPerDegLat / 60;
+    const ext16x = r16x - ux * pxPerNm * 3.8, ext16y = r16y - uy * pxPerNm * 3.8;
+    const ext34x = r34x + ux * pxPerNm * 3.8, ext34y = r34y + uy * pxPerNm * 3.8;
+
+    const favored = wx?.favored_runway || "Calm";
+    const fav16 = favored === "16";
+    const fav34 = favored === "34";
+
+    const ramps = [
+      { name: "157th ARW (KC-46A)", lat: 43.0825, lon: -70.8355, anchor: "end", accent: false },
+      { name: "Port City Air FBO", lat: 43.0748, lon: -70.8325, anchor: "end", accent: true },
+      { name: "PlaneSense HQ", lat: 43.0665, lon: -70.8280, anchor: "end", accent: false },
+      { name: "Civilian Terminal", lat: 43.0770, lon: -70.8135, anchor: "start", accent: false }
+    ];
+
+    const spotPoints = [
+      { name: "Newington / Great Bay Side", lat: 43.0990, lon: -70.8485 },
+      { name: "Pease Tradeport Perimeter", lat: 43.0705, lon: -70.8455 }
+    ];
+
+    // Wind arrow inset (top-right)
+    const wcX = 616, wcY = 64, wcR = 30;
+    let windArrow = `<text x="${wcX}" y="${wcY + 4}" text-anchor="middle" font-size="10" fill="var(--muted-foreground)" class="mono">CALM</text>`;
+    if (wx && wx.wind_deg_resolved != null && (wx.wind_knots || 0) >= 1) {
+      const fromRad = ((wx.wind_deg_resolved - 90) * Math.PI) / 180;
+      const sx = wcX + (wcR - 4) * Math.cos(fromRad), sy = wcY + (wcR - 4) * Math.sin(fromRad);
+      const ex = wcX - (wcR - 10) * Math.cos(fromRad), ey = wcY - (wcR - 10) * Math.sin(fromRad);
+      windArrow = `
+        <line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="var(--warning)" stroke-width="2.4" stroke-linecap="round" />
+        <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="3.4" fill="var(--warning)" />
+      `;
+    }
+
+    const rwyAngleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    const approachLabel = fav34
+      ? "Wind favors Rwy 34 arrival (SSE → NNW over Great Bog)"
+      : fav16
+      ? "Wind favors Rwy 16 arrival (NNW → SSE over Great Bay)"
+      : "Calm winds (< 3 kt) — either Rwy 16 or Rwy 34 viable";
+
+    return `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;border-radius:8px;background:var(--background);" role="img" aria-label="Geo-accurate KPSM Portsmouth Pease airfield and Great Bay approach map">
+        <defs>
+          <clipPath id="kpsm-geo-clip"><rect x="0" y="0" width="${W}" height="${H}" rx="8" /></clipPath>
+        </defs>
+        <g clip-path="url(#kpsm-geo-clip)">
+          <!-- Seacoast water bodies -->
+          <polygon points="${polyPts(greatBay)}" fill="var(--chart-1)" fill-opacity="0.16" stroke="var(--chart-1)" stroke-opacity="0.32" stroke-width="1" />
+          <polygon points="${polyPts(piscataqua)}" fill="var(--chart-1)" fill-opacity="0.14" stroke="var(--chart-1)" stroke-opacity="0.28" stroke-width="1" />
+          <polygon points="${polyPts(greatBog)}" fill="var(--chart-2)" fill-opacity="0.15" stroke="var(--chart-2)" stroke-opacity="0.28" stroke-dasharray="3 2" />
+
+          <!-- Highways I-95 & Spaulding Turnpike -->
+          <polyline points="${polyPts(i95)}" fill="none" stroke="var(--muted-foreground)" stroke-opacity="0.28" stroke-width="1.6" stroke-dasharray="5 4" />
+          <polyline points="${polyPts(spaulding)}" fill="none" stroke="var(--muted-foreground)" stroke-opacity="0.22" stroke-width="1.3" stroke-dasharray="3 3" />
+
+          <!-- 1 nm and 3 nm KPSM Range Rings -->
+          <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(pxPerNm * 1.5).toFixed(1)}" fill="none" stroke="var(--border)" stroke-dasharray="3 4" />
+          <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(pxPerNm * 3).toFixed(1)}" fill="none" stroke="var(--border)" stroke-dasharray="3 4" />
+          <text x="${(cx + pxPerNm * 1.5 + 4).toFixed(1)}" y="${(cy - 3).toFixed(1)}" font-size="9.5" fill="var(--muted-foreground)" class="mono">1.5 nm</text>
+          <text x="${(cx + pxPerNm * 3 + 4).toFixed(1)}" y="${(cy - 3).toFixed(1)}" font-size="9.5" fill="var(--muted-foreground)" class="mono">3 nm</text>
+
+          <!-- Extended Approach Centerlines -->
+          <line x1="${ext16x.toFixed(1)}" y1="${ext16y.toFixed(1)}" x2="${r16x.toFixed(1)}" y2="${r16y.toFixed(1)}" stroke="${fav16 ? "var(--primary)" : "var(--muted-foreground)"}" stroke-width="${fav16 ? 3 : 1.4}" stroke-dasharray="${fav16 ? "8 5" : "4 4"}" stroke-opacity="${fav16 ? 0.92 : 0.45}" />
+          <line x1="${r34x.toFixed(1)}" y1="${r34y.toFixed(1)}" x2="${ext34x.toFixed(1)}" y2="${ext34y.toFixed(1)}" stroke="${fav34 ? "var(--primary)" : "var(--muted-foreground)"}" stroke-width="${fav34 ? 3 : 1.4}" stroke-dasharray="${fav34 ? "8 5" : "4 4"}" stroke-opacity="${fav34 ? 0.92 : 0.45}" />
+
+          <!-- Runway 16/34 True 164°/344° Slab -->
+          <line x1="${r16x.toFixed(1)}" y1="${r16y.toFixed(1)}" x2="${r34x.toFixed(1)}" y2="${r34y.toFixed(1)}" stroke="var(--foreground)" stroke-width="9" stroke-linecap="butt" />
+          <line x1="${r16x.toFixed(1)}" y1="${r16y.toFixed(1)}" x2="${r34x.toFixed(1)}" y2="${r34y.toFixed(1)}" stroke="var(--card)" stroke-width="1.3" stroke-dasharray="5 5" />
+          <text x="${(r16x - 10).toFixed(1)}" y="${(r16y - 6).toFixed(1)}" text-anchor="end" font-size="11.5" font-weight="800" fill="${fav16 ? "var(--primary)" : "var(--foreground)"}" class="mono">RWY 16</text>
+          <text x="${(r34x + 12).toFixed(1)}" y="${(r34y + 12).toFixed(1)}" text-anchor="start" font-size="11.5" font-weight="800" fill="${fav34 ? "var(--primary)" : "var(--foreground)"}" class="mono">RWY 34</text>
+
+          <!-- Aprons & Ramps -->
+          ${ramps.map((rm) => {
+            const [rx, ry] = proj(rm.lat, rm.lon);
+            const lx = rm.anchor === "end" ? rx - 7 : rx + 7;
+            return `
+              <circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="3.6" fill="${rm.accent ? "var(--primary)" : col}" stroke="var(--card)" stroke-width="1.2" />
+              <text x="${lx.toFixed(1)}" y="${(ry + 3.5).toFixed(1)}" text-anchor="${rm.anchor}" font-size="10.5" font-weight="${rm.accent ? 700 : 600}" fill="${rm.accent ? "var(--primary)" : "var(--foreground)"}" stroke="var(--background)" stroke-width="3" paint-order="stroke">${esc(rm.name)}</text>
+            `;
+          }).join("")}
+
+          <!-- Public Spotting Reference Areas -->
+          ${spotPoints.map((sp) => {
+            const [sx, sy] = proj(sp.lat, sp.lon);
+            return `
+              <rect x="${(sx - 3.5).toFixed(1)}" y="${(sy - 3.5).toFixed(1)}" width="7" height="7" rx="1.5" fill="var(--success)" stroke="var(--card)" stroke-width="1" />
+              <text x="${(sx - 7).toFixed(1)}" y="${(sy + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="600" fill="var(--success)" stroke="var(--background)" stroke-width="3" paint-order="stroke">${esc(sp.name)}</text>
+            `;
+          }).join("")}
+
+          <!-- Geographic Place Labels -->
+          <text x="64" y="138" font-size="12" font-weight="700" fill="var(--chart-1)" opacity="0.85">GREAT BAY</text>
+          <text x="478" y="132" font-size="11" font-weight="600" fill="var(--chart-1)" opacity="0.85">Piscataqua River</text>
+          <text x="546" y="190" font-size="11" font-weight="600" fill="var(--muted-foreground)">Portsmouth</text>
+          <text x="415" y="294" font-size="10.5" fill="var(--chart-2)" opacity="0.85">Great Bog</text>
+          <text x="492" y="256" font-size="9.5" fill="var(--muted-foreground)" class="mono">I-95</text>
+
+          <!-- Wind Compass Inset -->
+          <rect x="572" y="14" width="94" height="98" rx="8" fill="var(--card)" fill-opacity="0.94" stroke="var(--border)" />
+          <text x="${wcX}" y="28" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted-foreground)" class="mono">KPSM WIND</text>
+          <circle cx="${wcX}" cy="${wcY}" r="${wcR - 2}" fill="var(--background)" stroke="var(--border)" />
+          <line x1="${(wcX - 18 * Math.cos((rwyAngleDeg * Math.PI) / 180)).toFixed(1)}" y1="${(wcY - 18 * Math.sin((rwyAngleDeg * Math.PI) / 180)).toFixed(1)}" x2="${(wcX + 18 * Math.cos((rwyAngleDeg * Math.PI) / 180)).toFixed(1)}" y2="${(wcY + 18 * Math.sin((rwyAngleDeg * Math.PI) / 180)).toFixed(1)}" stroke="var(--foreground)" stroke-opacity="0.3" stroke-width="4" />
+          ${windArrow}
+          <text x="${wcX}" y="105" text-anchor="middle" font-size="9.5" fill="var(--foreground)" class="mono">${wx && wx.wind_knots != null ? `${wx.wind_cardinal || (wx.wind_deg_resolved != null ? Math.round(wx.wind_deg_resolved) + "°" : "")} ${wx.wind_knots.toFixed(1)}kt` : "Calm"}</text>
+
+          <!-- Bottom Banner -->
+          <rect x="14" y="298" width="445" height="34" rx="7" fill="var(--card)" fill-opacity="0.94" stroke="var(--border)" />
+          <text x="26" y="319" font-size="11.5" font-weight="600" fill="var(--foreground)">${esc(approachLabel)}</text>
+        </g>
+      </svg>
+    `;
+  }
+
   function renderRunwayDiagram(allVisits) {
     const spec = getAircraftSpec(state.rwyAircraft);
     const visit = allVisits.find((v) => v.visit_id === state.rwyVisitId) || allVisits.find((v) => v.weather);
@@ -1683,146 +2754,129 @@
     const toPct = Math.min(100, Math.round((toFt / RWY_LEN) * 100));
     const ldgPct = Math.min(100, Math.round((ldgFt / RWY_LEN) * 100));
 
-    // Schematic geometry: Runway 16 (left/NNW) to Runway 34 (right/SSE) horizontally for crystal-clear distance scale,
-    // plus an accurate compass rose showing True 164°/344° and the live KPSM wind vector!
-    const rX0 = 56, rX1 = 626, rW = rX1 - rX0;
-    const toBarW = Math.round((Math.min(toFt, RWY_LEN) / RWY_LEN) * rW);
-    const ldgBarW = Math.round((Math.min(ldgFt, RWY_LEN) / RWY_LEN) * rW);
+    if (state.rwyView === "geomap") {
+      document.getElementById("runway-diagram-wrap").innerHTML = renderGeoApproachMap(spec, visit, wx, col);
+    } else {
+      // Schematic geometry: Runway 16 (left/NNW) to Runway 34 (right/SSE) horizontally for crystal-clear distance scale,
+      // plus an accurate compass rose showing True 164°/344° and the live KPSM wind vector!
+      const rX0 = 56, rX1 = 626, rW = rX1 - rX0;
+      const toBarW = Math.round((Math.min(toFt, RWY_LEN) / RWY_LEN) * rW);
+      const ldgBarW = Math.round((Math.min(ldgFt, RWY_LEN) / RWY_LEN) * rW);
 
-    const ticks = [0, 2000, 4000, 6000, 8000, 10000, 11321].map((ft) => {
-      const tx = rX0 + (ft / RWY_LEN) * rW;
-      return `
-        <line x1="${tx.toFixed(1)}" y1="154" x2="${tx.toFixed(1)}" y2="162" stroke="var(--muted-foreground)" stroke-width="1" />
-        <text x="${tx.toFixed(1)}" y="176" text-anchor="middle" font-size="11" fill="var(--muted-foreground)" class="mono">${ft === 11321 ? "11.3k" : ft === 0 ? "0" : (ft / 1000) + "k"}</text>
-      `;
-    }).join("");
+      const ticks = [0, 2000, 4000, 6000, 8000, 10000, 11321].map((ft) => {
+        const tx = rX0 + (ft / RWY_LEN) * rW;
+        return `
+          <line x1="${tx.toFixed(1)}" y1="154" x2="${tx.toFixed(1)}" y2="162" stroke="var(--muted-foreground)" stroke-width="1" />
+          <text x="${tx.toFixed(1)}" y="176" text-anchor="middle" font-size="11" fill="var(--muted-foreground)" class="mono">${ft === 11321 ? "11.3k" : ft === 0 ? "0" : (ft / 1000) + "k"}</text>
+        `;
+      }).join("");
 
-    // Compass rose with true runway axis (164° / 344°) & live wind arrow
-    const cX = 565, cY = 252, cR = 46;
-    const rwyRad = (164 - 90) * Math.PI / 180;
-    const rx1 = cX + (cR - 6) * Math.cos(rwyRad), ry1 = cY + (cR - 6) * Math.sin(rwyRad);
-    const rx2 = cX - (cR - 6) * Math.cos(rwyRad), ry2 = cY - (cR - 6) * Math.sin(rwyRad);
+      const cX = 565, cY = 252, cR = 46;
+      const rwyRad = (164 - 90) * Math.PI / 180;
+      const rx1 = cX + (cR - 6) * Math.cos(rwyRad), ry1 = cY + (cR - 6) * Math.sin(rwyRad);
+      const rx2 = cX - (cR - 6) * Math.cos(rwyRad), ry2 = cY - (cR - 6) * Math.sin(rwyRad);
 
-    let windSvg = `<text x="${cX}" y="${cY + 4}" text-anchor="middle" font-size="11" fill="var(--muted-foreground)" class="mono">CALM</text>`;
-    if (wx && wx.wind_deg_resolved != null && (wx.wind_knots || 0) >= 1) {
-      // Wind FROM wind_deg_resolved blows TOWARD wind_deg_resolved + 180
-      const fromRad = (wx.wind_deg_resolved - 90) * Math.PI / 180;
-      const wxStartX = cX + (cR - 2) * Math.cos(fromRad);
-      const wxStartY = cY + (cR - 2) * Math.sin(fromRad);
-      const wxEndX = cX - (cR - 14) * Math.cos(fromRad);
-      const wxEndY = cY - (cR - 14) * Math.sin(fromRad);
-      windSvg = `
-        <line x1="${wxStartX.toFixed(1)}" y1="${wxStartY.toFixed(1)}" x2="${wxEndX.toFixed(1)}" y2="${wxEndY.toFixed(1)}" stroke="var(--warning)" stroke-width="2.6" stroke-linecap="round" />
-        <circle cx="${wxStartX.toFixed(1)}" cy="${wxStartY.toFixed(1)}" r="3.8" fill="var(--warning)" />
+      let windSvg = `<text x="${cX}" y="${cY + 4}" text-anchor="middle" font-size="11" fill="var(--muted-foreground)" class="mono">CALM</text>`;
+      if (wx && wx.wind_deg_resolved != null && (wx.wind_knots || 0) >= 1) {
+        const fromRad = (wx.wind_deg_resolved - 90) * Math.PI / 180;
+        const wxStartX = cX + (cR - 2) * Math.cos(fromRad);
+        const wxStartY = cY + (cR - 2) * Math.sin(fromRad);
+        const wxEndX = cX - (cR - 14) * Math.cos(fromRad);
+        const wxEndY = cY - (cR - 14) * Math.sin(fromRad);
+        windSvg = `
+          <line x1="${wxStartX.toFixed(1)}" y1="${wxStartY.toFixed(1)}" x2="${wxEndX.toFixed(1)}" y2="${wxEndY.toFixed(1)}" stroke="var(--warning)" stroke-width="2.6" stroke-linecap="round" />
+          <circle cx="${wxStartX.toFixed(1)}" cy="${wxStartY.toFixed(1)}" r="3.8" fill="var(--warning)" />
+        `;
+      }
+
+      const wrapSvgNote = (text, maxChars = 60) => {
+        const words = String(text || "").trim().split(/\s+/).filter(Boolean);
+        const lines = [];
+        let cur = "";
+        for (const w of words) {
+          if (!cur) cur = w;
+          else if ((cur + " " + w).length <= maxChars) cur += " " + w;
+          else { lines.push(cur); cur = w; }
+        }
+        if (cur) lines.push(cur);
+        if (lines.length > 2) {
+          lines[1] = lines.slice(1).join(" ").slice(0, maxChars - 1).replace(/\s+\S*$/, "") + "…";
+          return lines.slice(0, 2);
+        }
+        return lines;
+      };
+      const noteLines = wrapSvgNote(spec.runway_note || "", 62);
+
+      const toInside = toBarW > rW - 185;
+      const ldgInside = ldgBarW > rW - 185;
+      const toLabelX = toInside ? (rX0 + toBarW - 8) : (rX0 + Math.max(8, toBarW) + 6);
+      const toAnchor = toInside ? "end" : "start";
+      const toFill = toInside ? "#ffffff" : "var(--foreground)";
+      const ldgLabelX = ldgInside ? (rX0 + ldgBarW - 8) : (rX0 + Math.max(8, ldgBarW) + 6);
+      const ldgAnchor = ldgInside ? "end" : "start";
+      const ldgFill = ldgInside ? "var(--foreground)" : "var(--muted-foreground)";
+
+      document.getElementById("runway-diagram-wrap").innerHTML = `
+        <svg viewBox="0 0 680 344" style="width:100%;height:auto;display:block;" role="img" aria-label="KPSM Runway 16/34 airfield schematic and field length comparison">
+          <text x="56" y="22" font-size="12" font-weight="600" fill="var(--muted-foreground)">↖ Great Bay / Newington (Rwy 16 approach)</text>
+          <text x="626" y="22" text-anchor="end" font-size="12" font-weight="600" fill="var(--muted-foreground)">Portsmouth / Great Bog (Rwy 34 approach) ↘</text>
+
+          <rect x="135" y="42" width="145" height="34" rx="6" fill="var(--card)" stroke="var(--border)" />
+          <text x="207" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground)">157th ARW (NH ANG)</text>
+          <text x="207" y="70" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">KC-46A Pegasus Ramp</text>
+
+          <rect x="305" y="42" width="150" height="34" rx="6" fill="var(--card)" stroke="var(--primary)" stroke-dasharray="3 2" />
+          <text x="380" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="var(--primary)">Port City Air FBO</text>
+          <text x="380" y="70" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">24/7 Military &amp; Civil Fuel</text>
+
+          <rect x="475" y="42" width="128" height="34" rx="6" fill="var(--card)" stroke="var(--border)" />
+          <text x="539" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground)">PlaneSense HQ</text>
+          <text x="539" y="70" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">PC-12 &amp; PC-24 Hub</text>
+
+          <line x1="76" y1="88" x2="606" y2="88" stroke="var(--border)" stroke-width="5" stroke-linecap="round" />
+          <line x1="150" y1="88" x2="150" y2="104" stroke="var(--border)" stroke-width="4" />
+          <line x1="340" y1="88" x2="340" y2="104" stroke="var(--border)" stroke-width="4" />
+          <line x1="510" y1="88" x2="510" y2="104" stroke="var(--border)" stroke-width="4" />
+          <text x="80" y="83" font-size="10" fill="var(--muted-foreground)" class="mono">TWY A</text>
+
+          <rect x="${rX0}" y="102" width="${rW}" height="48" rx="4" fill="var(--foreground)" opacity="0.14" stroke="var(--border)" stroke-width="1.5" />
+          <line x1="${rX0 + 38}" y1="126" x2="${rX1 - 38}" y2="126" stroke="var(--foreground)" stroke-opacity="0.38" stroke-width="1.6" stroke-dasharray="10 8" />
+
+          ${toFt > 0 ? `
+            <rect x="${rX0}" y="106" width="${Math.max(8, toBarW)}" height="16" rx="2.5" fill="${col}" opacity="0.88" />
+            <text x="${toLabelX}" y="118" text-anchor="${toAnchor}" font-size="11" font-weight="700" fill="${toFill}" class="mono">TO ${toFt.toLocaleString()} ft (${toPct}%)</text>
+            <rect x="${rX0}" y="128" width="${Math.max(8, ldgBarW)}" height="16" rx="2.5" fill="${col}" opacity="0.45" stroke="${col}" stroke-width="1" />
+            <text x="${ldgLabelX}" y="140" text-anchor="${ldgAnchor}" font-size="11" font-weight="600" fill="${ldgFill}" class="mono">LDG ${ldgFt.toLocaleString()} ft (${ldgPct}%)</text>
+          ` : `
+            <text x="${(rX0 + rX1) / 2}" y="130" text-anchor="middle" font-size="12" font-weight="700" fill="${col}" class="mono">VTOL ROTORCRAFT — ZERO RUNWAY ROLL REQUIRED</text>
+          `}
+
+          <text x="${rX0 + 18}" y="131" text-anchor="middle" font-size="14" font-weight="800" fill="var(--foreground)" stroke="var(--card)" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" class="mono">16</text>
+          <text x="${rX1 - 18}" y="131" text-anchor="middle" font-size="14" font-weight="800" fill="var(--foreground)" stroke="var(--card)" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" class="mono">34</text>
+
+          ${ticks}
+
+          <rect x="56" y="200" width="160" height="36" rx="6" fill="var(--card)" stroke="var(--border)" />
+          <text x="136" y="216" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground)">Civilian Terminal</text>
+          <text x="136" y="229" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">Pease Development Auth.</text>
+
+          <rect x="56" y="246" width="420" height="72" rx="7" fill="var(--card)" stroke="var(--border)" />
+          <text x="68" y="266" font-size="12" font-weight="700" fill="var(--foreground)">${esc(spec.short_name)} on KPSM Runway 16/34</text>
+          <text x="68" y="285" font-size="11.5" fill="var(--muted-foreground)">
+            ${noteLines.map((ln, idx) => `<tspan x="68" dy="${idx === 0 ? 0 : 16}">${esc(ln)}</tspan>`).join("")}
+          </text>
+
+          <circle cx="${cX}" cy="${cY}" r="${cR}" fill="var(--card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="${cX}" y="${cY - cR - 5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--muted-foreground)" class="mono">N</text>
+          <text x="${cX}" y="${cY + cR + 12}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" class="mono">S</text>
+          <text x="${cX + cR + 9}" y="${cY + 4}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" class="mono">E</text>
+          <text x="${cX - cR - 9}" y="${cY + 4}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" class="mono">W</text>
+          <line x1="${rx2.toFixed(1)}" y1="${ry2.toFixed(1)}" x2="${rx1.toFixed(1)}" y2="${ry1.toFixed(1)}" stroke="var(--foreground)" stroke-opacity="0.35" stroke-width="5" stroke-linecap="round" />
+          ${windSvg}
+          <text x="${cX}" y="${cY + cR + 26}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" class="mono">Wind Vector vs. Rwy 16/34</text>
+        </svg>
       `;
     }
-
-    // Wrap runway_note cleanly onto up to 2 full lines without mid-word clipping
-    const wrapSvgNote = (text, maxChars = 60) => {
-      const words = String(text || "").trim().split(/\s+/).filter(Boolean);
-      const lines = [];
-      let cur = "";
-      for (const w of words) {
-        if (!cur) {
-          cur = w;
-        } else if ((cur + " " + w).length <= maxChars) {
-          cur += " " + w;
-        } else {
-          lines.push(cur);
-          cur = w;
-          if (lines.length === 1) {
-            // Let second line carry remaining words up to maxChars cleanly
-          }
-        }
-      }
-      if (cur) lines.push(cur);
-      if (lines.length > 2) {
-        lines[1] = lines.slice(1).join(" ").slice(0, maxChars - 1).replace(/\s+\S*$/, "") + "…";
-        return lines.slice(0, 2);
-      }
-      return lines;
-    };
-    const noteLines = wrapSvgNote(spec.runway_note || "", 62);
-
-    // Smart label placement so long bars (e.g. 747-400F 87%) sit cleanly inside the bar without hitting "34"
-    const toInside = toBarW > rW - 185;
-    const ldgInside = ldgBarW > rW - 185;
-    const toLabelX = toInside ? (rX0 + toBarW - 8) : (rX0 + Math.max(8, toBarW) + 6);
-    const toAnchor = toInside ? "end" : "start";
-    const toFill = toInside ? "#ffffff" : "var(--foreground)";
-    const ldgLabelX = ldgInside ? (rX0 + ldgBarW - 8) : (rX0 + Math.max(8, ldgBarW) + 6);
-    const ldgAnchor = ldgInside ? "end" : "start";
-    const ldgFill = ldgInside ? "var(--foreground)" : "var(--muted-foreground)";
-
-    document.getElementById("runway-diagram-wrap").innerHTML = `
-      <svg viewBox="0 0 680 344" style="width:100%;height:auto;display:block;" role="img" aria-label="KPSM Runway 16/34 airfield schematic and field length comparison">
-        <!-- Approach corridor labels -->
-        <text x="56" y="22" font-size="12" font-weight="600" fill="var(--muted-foreground)">↖ Great Bay / Newington (Rwy 16 approach)</text>
-        <text x="626" y="22" text-anchor="end" font-size="12" font-weight="600" fill="var(--muted-foreground)">Portsmouth / Great Bog (Rwy 34 approach) ↘</text>
-
-        <!-- Airfield ramps (West side = top of schematic, East side = bottom) -->
-        <rect x="135" y="42" width="145" height="34" rx="6" fill="var(--card)" stroke="var(--border)" />
-        <text x="207" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground)">157th ARW (NH ANG)</text>
-        <text x="207" y="70" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">KC-46A Pegasus Ramp</text>
-
-        <rect x="305" y="42" width="150" height="34" rx="6" fill="var(--card)" stroke="var(--primary)" stroke-dasharray="3 2" />
-        <text x="380" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="var(--primary)">Port City Air FBO</text>
-        <text x="380" y="70" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">24/7 Military &amp; Civil Fuel</text>
-
-        <rect x="475" y="42" width="128" height="34" rx="6" fill="var(--card)" stroke="var(--border)" />
-        <text x="539" y="57" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground)">PlaneSense HQ</text>
-        <text x="539" y="70" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">PC-12 &amp; PC-24 Hub</text>
-
-        <!-- Parallel Taxiway Alpha -->
-        <line x1="76" y1="88" x2="606" y2="88" stroke="var(--border)" stroke-width="5" stroke-linecap="round" />
-        <line x1="150" y1="88" x2="150" y2="104" stroke="var(--border)" stroke-width="4" />
-        <line x1="340" y1="88" x2="340" y2="104" stroke="var(--border)" stroke-width="4" />
-        <line x1="510" y1="88" x2="510" y2="104" stroke="var(--border)" stroke-width="4" />
-        <text x="80" y="83" font-size="10" fill="var(--muted-foreground)" class="mono">TWY A</text>
-
-        <!-- Main Runway 16 / 34 Slab (11,321 x 150 ft) -->
-        <rect x="${rX0}" y="102" width="${rW}" height="48" rx="4" fill="var(--foreground)" opacity="0.14" stroke="var(--border)" stroke-width="1.5" />
-        <line x1="${rX0 + 38}" y1="126" x2="${rX1 - 38}" y2="126" stroke="var(--foreground)" stroke-opacity="0.38" stroke-width="1.6" stroke-dasharray="10 8" />
-
-        <!-- Aircraft Takeoff & Landing Roll Overlays -->
-        ${toFt > 0 ? `
-          <rect x="${rX0}" y="106" width="${Math.max(8, toBarW)}" height="16" rx="2.5" fill="${col}" opacity="0.88" />
-          <text x="${toLabelX}" y="118" text-anchor="${toAnchor}" font-size="11" font-weight="700" fill="${toFill}" class="mono">TO ${toFt.toLocaleString()} ft (${toPct}%)</text>
-          <rect x="${rX0}" y="128" width="${Math.max(8, ldgBarW)}" height="16" rx="2.5" fill="${col}" opacity="0.45" stroke="${col}" stroke-width="1" />
-          <text x="${ldgLabelX}" y="140" text-anchor="${ldgAnchor}" font-size="11" font-weight="600" fill="${ldgFill}" class="mono">LDG ${ldgFt.toLocaleString()} ft (${ldgPct}%)</text>
-        ` : `
-          <text x="${(rX0 + rX1) / 2}" y="130" text-anchor="middle" font-size="12" font-weight="700" fill="${col}" class="mono">VTOL ROTORCRAFT — ZERO RUNWAY ROLL REQUIRED</text>
-        `}
-
-        <!-- Runway threshold numerals drawn above bars with crisp halo -->
-        <text x="${rX0 + 18}" y="131" text-anchor="middle" font-size="14" font-weight="800" fill="var(--foreground)" stroke="var(--card)" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" class="mono">16</text>
-        <text x="${rX1 - 18}" y="131" text-anchor="middle" font-size="14" font-weight="800" fill="var(--foreground)" stroke="var(--card)" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" class="mono">34</text>
-
-        <!-- Distance Scale Ticks -->
-        ${ticks}
-
-        <!-- Bottom Info: Terminal + Runway facts + True Compass Wind Rose -->
-        <rect x="56" y="200" width="160" height="36" rx="6" fill="var(--card)" stroke="var(--border)" />
-        <text x="136" y="216" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground)">Civilian Terminal</text>
-        <text x="136" y="229" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">Pease Development Auth.</text>
-
-        <rect x="56" y="246" width="420" height="72" rx="7" fill="var(--card)" stroke="var(--border)" />
-        <text x="68" y="266" font-size="12" font-weight="700" fill="var(--foreground)">${esc(spec.short_name)} on KPSM Runway 16/34</text>
-        <text x="68" y="285" font-size="11.5" fill="var(--muted-foreground)">
-          ${noteLines.map((ln, idx) => `<tspan x="68" dy="${idx === 0 ? 0 : 16}">${esc(ln)}</tspan>`).join("")}
-        </text>
-
-        <!-- True Wind Compass Rose -->
-        <circle cx="${cX}" cy="${cY}" r="${cR}" fill="var(--card)" stroke="var(--border)" stroke-width="1.2" />
-        <text x="${cX}" y="${cY - cR - 5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--muted-foreground)" class="mono">N</text>
-        <text x="${cX}" y="${cY + cR + 12}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" class="mono">S</text>
-        <text x="${cX + cR + 9}" y="${cY + 4}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" class="mono">E</text>
-        <text x="${cX - cR - 9}" y="${cY + 4}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" class="mono">W</text>
-        <line x1="${rx2.toFixed(1)}" y1="${ry2.toFixed(1)}" x2="${rx1.toFixed(1)}" y2="${ry1.toFixed(1)}" stroke="var(--foreground)" stroke-opacity="0.35" stroke-width="5" stroke-linecap="round" />
-        ${windSvg}
-        <text x="${cX}" y="${cY + cR + 26}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)" class="mono">Wind Vector vs. Rwy 16/34</text>
-      </svg>
-    `;
 
     // Telemetry card on right
     const tele = document.getElementById("runway-telemetry-wrap");
@@ -2633,11 +3687,195 @@
     document.getElementById(id).classList.remove("open");
   }
 
+  /* -------------------- View 5: Interactive Weekly Editions Reader -------------------- */
+  function renderEditionMiniMap(edVisits) {
+    const geom = DATA.map_geometry || {};
+    const landPaths = (geom.land || [])
+      .map((ring) => {
+        const pts = ring.map(([lon, lat]) => project(lat, lon));
+        return ptsToPath(pts) + " Z";
+      })
+      .join(" ");
+    const vb = MAP_PRESETS.atlantic;
+    const [kx, ky] = project(KPSM.lat, KPSM.lon);
+
+    const seenArcs = new Set();
+    const arcsSvg = [];
+    const aps = new Map();
+    for (const v of edVisits) {
+      const col = getCategoryColor(v.category);
+      for (const ap of [v.oAp, v.dAp]) {
+        if (!ap || ap.code === "KPSM") continue;
+        aps.set(ap.code, ap);
+        const key = `${ap.code}|${v.category}`;
+        if (seenArcs.has(key)) continue;
+        seenArcs.add(key);
+        const pts = greatCirclePoints(ap.lat, ap.lon, KPSM.lat, KPSM.lon, 28).map(([la, lo]) => project(la, lo));
+        arcsSvg.push(`<path d="${ptsToPath(pts)}" fill="none" stroke="${col}" stroke-width="1.5" stroke-opacity="0.65" ${ap.disputed ? 'stroke-dasharray="4 3"' : ""} />`);
+      }
+    }
+    const dotsSvg = Array.from(aps.values()).map((ap) => {
+      const [ax, ay] = project(ap.lat, ap.lon);
+      return `<circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="2.6" fill="var(--foreground)" fill-opacity="0.72"><title>${esc(ap.short_name)}</title></circle>`;
+    }).join("");
+
+    return `
+      <svg viewBox="${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}" style="width:100%;height:100%;min-height:190px;display:block;border-radius:7px;background:var(--background);" role="img" aria-label="Great-circle routes for this edition">
+        <path d="${landPaths}" fill="var(--card)" stroke="var(--border)" stroke-width="0.65" />
+        ${arcsSvg.join("")}
+        ${dotsSvg}
+        <circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="4.8" fill="var(--primary)" stroke="var(--card)" stroke-width="1.6" />
+      </svg>
+    `;
+  }
+
+  function renderEditionMarkdown(md, knownTailsSet) {
+    const tailList = Array.from(knownTailsSet).sort((a, b) => b.length - a.length);
+    const formatInline = (raw) => {
+      // Split markdown links first so we never mutate URLs
+      const linkRe = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+      let out = "";
+      let last = 0;
+      let m;
+      const formatSpan = (txt) => {
+        let s = esc(txt);
+        // Inline code spans -> upgrade to clickable tail pill if it matches a logged tail
+        s = s.replace(/`([^`]+)`/g, (_, code) => {
+          if (knownTailsSet.has(code)) {
+            return `<button class="edition-tail-btn" data-open-tail="${esc(code)}" type="button" title="Open ${esc(code)} Airframe History">${esc(code)}</button>`;
+          }
+          return `<code class="mono" style="font-size:0.9em;padding:1px 5px;border-radius:4px;background:var(--secondary);">${code}</code>`;
+        });
+        s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+        return s;
+      };
+      while ((m = linkRe.exec(raw)) !== null) {
+        out += formatSpan(raw.slice(last, m.index));
+        const label = m[1].replace(/`/g, "");
+        out += `<a href="${esc(m[2])}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+        last = linkRe.lastIndex;
+      }
+      out += formatSpan(raw.slice(last));
+      return out;
+    };
+
+    const lines = String(md || "").split("\n");
+    const html = [];
+    let inUl = false;
+    const closeUl = () => { if (inUl) { html.push("</ul>"); inUl = false; } };
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        closeUl();
+        continue;
+      }
+      if (line.startsWith("## ") || line.startsWith("# ")) {
+        closeUl();
+        const heading = line.replace(/^#{1,3}\s+/, "");
+        html.push(`<h2>${formatInline(heading)}</h2>`);
+      } else if (line.startsWith("> ")) {
+        closeUl();
+        html.push(`<blockquote>${formatInline(line.slice(2))}</blockquote>`);
+      } else if (line.startsWith("- ")) {
+        if (!inUl) { html.push("<ul>"); inUl = true; }
+        html.push(`<li>${formatInline(line.slice(2))}</li>`);
+      } else {
+        closeUl();
+        html.push(`<p>${formatInline(line)}</p>`);
+      }
+    }
+    closeUl();
+    return html.join("\n");
+  }
+
+  function renderEditionsView(allVisits) {
+    const editions = DATA.editions || [];
+    const selWrap = document.getElementById("editions-selector");
+    if (!editions.length) {
+      document.getElementById("edition-title").textContent = "No weekly editions bundled yet";
+      document.getElementById("edition-article-wrap").innerHTML = `<div class="notice-bar">Run <code>python3 scripts/sync_all.py</code> to generate and bundle your weekly recaps here.</div>`;
+      return;
+    }
+    if (!state.editionId || !editions.some((e) => e.id === state.editionId)) {
+      state.editionId = editions[0].id;
+    }
+    const ed = editions.find((e) => e.id === state.editionId) || editions[0];
+
+    selWrap.innerHTML = editions.map((e) =>
+      `<button class="seg-btn ${e.id === ed.id ? "active" : ""}" data-select-edition="${esc(e.id)}" type="button">${esc(e.date)}</button>`
+    ).join("");
+    selWrap.querySelectorAll("[data-select-edition]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.editionId = btn.getAttribute("data-select-edition");
+        renderEditionsView(allVisits);
+      });
+    });
+
+    document.getElementById("edition-kind-badge").textContent = ed.kind || "Weekly Recap";
+    document.getElementById("edition-title").textContent = ed.title;
+    document.getElementById("edition-subtitle").textContent = ed.subtitle;
+
+    // Filter visits in this edition's window
+    const startMs = parseEt(ed.start_et) ?? -Infinity;
+    const endMs = parseEt(ed.end_et) ?? Infinity;
+    const edVisits = allVisits.filter((v) => {
+      const ms = parseEt(v.stamp);
+      return ms != null && ms >= startMs && ms <= endMs;
+    });
+    const edTails = Array.from(new Set(edVisits.map((v) => v.tail).filter(Boolean)));
+    const edTrans = edVisits.filter((v) => v.isTransatlantic).length;
+    const edWx = edVisits.filter((v) => v.weather);
+    const r34 = edWx.filter((v) => v.weather.favored_runway === "34").length;
+    const r16 = edWx.filter((v) => v.weather.favored_runway === "16").length;
+    const temps = edWx.map((v) => v.weather.temperature_f).filter((x) => x != null);
+    const maxWind = Math.max(...edWx.map((v) => v.weather.wind_knots || 0), 0);
+
+    document.getElementById("edition-minimap-wrap").innerHTML = renderEditionMiniMap(edVisits);
+    document.getElementById("edition-meta-wrap").innerHTML = `
+      <div class="spec-grid-full">
+        <div class="spec-cell">
+          <div class="spec-cell-label">Visits in Issue</div>
+          <div class="spec-cell-val mono">${edVisits.length}</div>
+        </div>
+        <div class="spec-cell">
+          <div class="spec-cell-label">Identified Tails</div>
+          <div class="spec-cell-val mono">${edTails.length}</div>
+        </div>
+        <div class="spec-cell">
+          <div class="spec-cell-label">Transatlantic Legs</div>
+          <div class="spec-cell-val mono">${edTrans}</div>
+        </div>
+        <div class="spec-cell">
+          <div class="spec-cell-label">KPSM Temp Span</div>
+          <div class="spec-cell-val mono">${temps.length ? `${Math.min(...temps).toFixed(0)}°–${Math.max(...temps).toFixed(0)}°F` : "—"}</div>
+        </div>
+      </div>
+      <div class="notice-bar">
+        <strong>KPSM Weather Strip:</strong> ${edWx.length}/${edVisits.length} matched · Wind-favored Rwy 34: <strong class="mono">${r34}</strong>, Rwy 16: <strong class="mono">${r16}</strong> · Peak wind: <strong class="mono">${maxWind.toFixed(1)} kt</strong>. Click any highlighted tail badge in the dispatch below to open its full Airframe History modal.
+      </div>
+      <div class="tail-pill-row">
+        ${edTails.slice(0, 12).map((t) => `<button class="tail-pill" data-open-tail="${esc(t)}" type="button">${esc(t)}</button>`).join("")}
+        ${edTails.length > 12 ? `<span class="panel-sub">+${edTails.length - 12} more</span>` : ""}
+      </div>
+    `;
+
+    const allKnownTails = new Set(allVisits.map((v) => v.tail).filter(Boolean));
+    const artWrap = document.getElementById("edition-article-wrap");
+    artWrap.innerHTML = renderEditionMarkdown(ed.markdown, allKnownTails);
+
+    document.getElementById("view-editions").querySelectorAll("[data-open-tail]").forEach((btn) => {
+      btn.addEventListener("click", () => openAirframeModal(btn.getAttribute("data-open-tail")));
+    });
+  }
+
   function switchTab(tab) {
     state.tab = tab;
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-    ["map", "hangar", "airfield", "patterns", "log"].forEach((t) => {
-      document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+    ["map", "hangar", "airfield", "patterns", "editions", "log"].forEach((t) => {
+      const el = document.getElementById(`view-${t}`);
+      if (el) el.classList.toggle("hidden", t !== tab);
     });
     renderAll();
   }
@@ -2707,10 +3945,13 @@
     else if (state.tab === "hangar") {
       document.getElementById("hangar-types-pane").classList.toggle("hidden", state.hangarMode !== "types");
       document.getElementById("hangar-tails-pane").classList.toggle("hidden", state.hangarMode !== "tails");
+      document.getElementById("hangar-photos-pane").classList.toggle("hidden", state.hangarMode !== "photos");
       if (state.hangarMode === "types") renderHangarView(allVisits);
-      else renderTailRegistry(allVisits);
+      else if (state.hangarMode === "tails") renderTailRegistry(allVisits);
+      else renderPhotoDirectory(allVisits);
     } else if (state.tab === "airfield") renderAirfieldView(allVisits);
     else if (state.tab === "patterns") renderPatternsView(allVisits);
+    else if (state.tab === "editions") renderEditionsView(allVisits);
     else if (state.tab === "log") renderLogView(allVisits);
   }
 
@@ -2746,7 +3987,7 @@
       renderMapView(getAllVisits());
     });
 
-    // Hangar & Tail Registry controls
+    // Hangar, Tail Registry & Photo Directory controls
     document.querySelectorAll("[data-hangar-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.hangarMode = btn.dataset.hangarMode;
@@ -2765,19 +4006,28 @@
       state.tailQuery = ev.target.value;
       renderTailRegistry(getAllVisits());
     });
-    document.getElementById("compare-a").addEventListener("change", (ev) => {
-      state.compareA = ev.target.value;
-      renderHangarView(getAllVisits());
-    });
-    document.getElementById("compare-b").addEventListener("change", (ev) => {
-      state.compareB = ev.target.value;
-      renderHangarView(getAllVisits());
-    });
-    document.querySelectorAll("[data-compare-pair]").forEach((btn) => {
+    document.querySelectorAll("[data-photo-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const [a, b] = btn.dataset.comparePair.split(",");
-        state.compareA = a;
-        state.compareB = b;
+        state.photoFilter = btn.dataset.photoFilter;
+        document.querySelectorAll("[data-photo-filter]").forEach((b) => b.classList.toggle("active", b.dataset.photoFilter === state.photoFilter));
+        renderPhotoDirectory(getAllVisits());
+      });
+    });
+    document.getElementById("photo-search").addEventListener("input", (ev) => {
+      state.photoQuery = ev.target.value;
+      renderPhotoDirectory(getAllVisits());
+    });
+    document.getElementById("compare-a").addEventListener("change", (ev) => { state.compareA = ev.target.value; renderHangarView(getAllVisits()); });
+    document.getElementById("compare-b").addEventListener("change", (ev) => { state.compareB = ev.target.value; renderHangarView(getAllVisits()); });
+    document.getElementById("compare-c").addEventListener("change", (ev) => { state.compareC = ev.target.value; renderHangarView(getAllVisits()); });
+    document.getElementById("compare-d").addEventListener("change", (ev) => { state.compareD = ev.target.value; renderHangarView(getAllVisits()); });
+    document.querySelectorAll("[data-compare-set]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const [a, b, c, d] = btn.dataset.compareSet.split(",");
+        state.compareA = a || "B744";
+        state.compareB = b || "C17";
+        state.compareC = c || "";
+        state.compareD = d || "";
         renderHangarView(getAllVisits());
       });
     });
@@ -2786,7 +4036,14 @@
       renderHangarView(getAllVisits());
     });
 
-    // Airfield, Runway 16/34 & Decoder controls
+    // Airfield, Runway 16/34, Geo Map & Decoder controls
+    document.querySelectorAll("[data-rwy-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.rwyView = btn.dataset.rwyView;
+        document.querySelectorAll("[data-rwy-view]").forEach((b) => b.classList.toggle("active", b.dataset.rwyView === state.rwyView));
+        renderRunwayDiagram(getAllVisits());
+      });
+    });
     document.getElementById("rwy-aircraft-select").addEventListener("change", (ev) => {
       state.rwyAircraft = ev.target.value;
       renderRunwayDiagram(getAllVisits());
@@ -2827,7 +4084,23 @@
       renderCallsignDecoder(getAllVisits());
     });
 
-    // Patterns controls
+    // Patterns & Deeper Intelligence controls
+    document.querySelectorAll("[data-sankey-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.sankeyMode = btn.dataset.sankeyMode;
+        state.sankeyFocus = null;
+        document.querySelectorAll("[data-sankey-mode]").forEach((b) => b.classList.toggle("active", b.dataset.sankeyMode === state.sankeyMode));
+        renderCorridorBridge(getAllVisits());
+      });
+    });
+    document.querySelectorAll("[data-sankey-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.sankeyFilter = btn.dataset.sankeyFilter;
+        state.sankeyFocus = null;
+        document.querySelectorAll("[data-sankey-filter]").forEach((b) => b.classList.toggle("active", b.dataset.sankeyFilter === state.sankeyFilter));
+        renderCorridorBridge(getAllVisits());
+      });
+    });
     document.querySelectorAll("[data-gantt-win]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.ganttWindow = btn.dataset.ganttWin;
@@ -2845,6 +4118,9 @@
         renderGanttTimeline(getAllVisits());
       });
     });
+
+    // Editions print control
+    document.getElementById("btn-print-edition").addEventListener("click", () => window.print());
 
     // Log controls
     document.getElementById("log-search").addEventListener("input", (ev) => { state.logQuery = ev.target.value; renderLogView(getAllVisits()); });

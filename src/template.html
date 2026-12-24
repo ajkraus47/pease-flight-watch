@@ -42,7 +42,10 @@
           Runway &amp; Callsigns
         </button>
         <button class="tab-btn" data-tab="patterns" role="tab" type="button">
-          Patterns Over Time
+          Patterns &amp; Intel
+        </button>
+        <button class="tab-btn" data-tab="editions" role="tab" type="button">
+          Editions <span class="tab-count mono" id="tab-count-editions">2</span>
         </button>
         <button class="tab-btn" data-tab="log" role="tab" type="button">
           Flight Log <span class="tab-count mono" id="tab-count-log">59</span>
@@ -111,37 +114,40 @@
       </div>
     </main>
 
-    <!-- VIEW 2: AIRCRAFT HANGAR & TAIL REGISTRY -->
+    <!-- VIEW 2: AIRCRAFT HANGAR, TAIL REGISTRY & PHOTO DIRECTORY -->
     <section id="view-hangar" class="hidden">
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
         <div class="seg-group" aria-label="Hangar mode">
           <button class="seg-btn active" data-hangar-mode="types" type="button" id="btn-mode-types">Aircraft Types (26)</button>
-          <button class="seg-btn" data-hangar-mode="tails" type="button" id="btn-mode-tails">Tail Registry (49 Airframes)</button>
+          <button class="seg-btn" data-hangar-mode="tails" type="button" id="btn-mode-tails">Tail Registry (50 Airframes)</button>
+          <button class="seg-btn" data-hangar-mode="photos" type="button" id="btn-mode-photos">Photo Directory (44)</button>
         </div>
-        <span class="panel-sub" id="hangar-mode-hint">Explore technical specs by aircraft type or inspect individual airframe histories</span>
+        <span class="panel-sub" id="hangar-mode-hint">Compare aircraft at 1:1 scale, explore technical specs, or browse verified airframe histories &amp; spotter photos</span>
       </div>
 
-      <!-- SUB-VIEW 2A: AIRCRAFT TYPES -->
+      <!-- SUB-VIEW 2A: AIRCRAFT TYPES & 1:1 MULTI-AIRCRAFT SCALE STUDIO -->
       <div id="hangar-types-pane">
         <div class="panel" style="margin-bottom:14px;">
           <div class="panel-head">
             <div>
-              <h2 class="panel-title">True-to-Scale Aircraft Size &amp; Spec Comparator</h2>
-              <div class="panel-sub">Compare any two aircraft observed at Pease at identical physical scale (feet per pixel)</div>
+              <h2 class="panel-title">1:1 True-to-Scale Aircraft Comparison Studio</h2>
+              <div class="panel-sub">Compare 2 to 4 Pease visitors side-by-side at identical physical scale (calibrated feet per pixel + KPSM runway roll)</div>
             </div>
             <div class="chip-row">
-              <button class="btn btn-sm" data-compare-pair="B744,MM24" type="button">747 vs. Gyroplane</button>
-              <button class="btn btn-sm" data-compare-pair="C17,A400" type="button">C-17 vs. A400M</button>
-              <button class="btn btn-sm" data-compare-pair="P8,GL7T" type="button">P-8A vs. Global 7500</button>
-              <button class="btn btn-sm" data-compare-pair="C130,BE20" type="button">C-130T vs. C-12</button>
+              <button class="btn btn-sm" data-compare-set="B744,C17,PC12,MM24" type="button">4-Plane Pease Spectrum</button>
+              <button class="btn btn-sm" data-compare-set="C17,A400,C30J,P8" type="button">Military Heavy &amp; Patrol</button>
+              <button class="btn btn-sm" data-compare-set="GL7T,F2TH,FA20,PC24" type="button">Transatlantic Bizjets</button>
+              <button class="btn btn-sm" data-compare-set="B744,MM24,," type="button">747 vs. Gyroplane</button>
             </div>
           </div>
           <div class="panel-body">
-            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-              <select id="compare-a" class="select" aria-label="Aircraft A" style="flex:1;min-width:210px;"></select>
-              <select id="compare-b" class="select" aria-label="Aircraft B" style="flex:1;min-width:210px;"></select>
+            <div class="scale-slots-grid">
+              <select id="compare-a" class="select" aria-label="Aircraft Slot 1"></select>
+              <select id="compare-b" class="select" aria-label="Aircraft Slot 2"></select>
+              <select id="compare-c" class="select" aria-label="Aircraft Slot 3 (optional)"></select>
+              <select id="compare-d" class="select" aria-label="Aircraft Slot 4 (optional)"></select>
             </div>
-            <div class="compare-stage">
+            <div class="scale-studio-stage">
               <div class="scale-canvas-box" id="scale-svg-stage"></div>
               <div id="scale-bars-stage"></div>
             </div>
@@ -166,7 +172,7 @@
         <div class="hangar-grid" id="hangar-grid"></div>
       </div>
 
-      <!-- SUB-VIEW 2B: TAIL REGISTRY (49 AIRFRAMES) -->
+      <!-- SUB-VIEW 2B: TAIL REGISTRY (50 AIRFRAMES) -->
       <div id="hangar-tails-pane" class="hidden">
         <div class="panel" style="margin-bottom:14px;">
           <div class="panel-head" style="gap:10px;">
@@ -185,25 +191,56 @@
         </div>
         <div class="hangar-grid" id="tail-grid"></div>
       </div>
+
+      <!-- SUB-VIEW 2C: VERIFIED SPOTTER PHOTO DIRECTORY -->
+      <div id="hangar-photos-pane" class="hidden">
+        <div class="panel" style="margin-bottom:14px;">
+          <div class="panel-head" style="gap:10px;">
+            <div class="chip-row" id="photo-filter-chips">
+              <button class="chip active" data-photo-filter="all" type="button">All Verified Photos</button>
+              <button class="chip" data-photo-filter="jetphotos" type="button">JetPhotos</button>
+              <button class="chip" data-photo-filter="airport-data" type="button">Airport-Data / Pease Spotters</button>
+              <button class="chip" data-photo-filter="airhistory" type="button">AirHistory &amp; Planespotters</button>
+              <button class="chip" data-photo-filter="foreign" type="button">Foreign / NATO</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="panel-sub mono" id="photo-count-label"></span>
+              <input id="photo-search" class="input" type="search" placeholder="Search tail, livery, photographer…" style="width:220px;max-width:100%;" />
+            </div>
+          </div>
+          <div class="panel-body" style="padding:10px 16px;">
+            <div class="notice-bar">
+              Verified external airframe photography linked directly from confirmed Pease records (zero third-party hotlinking so the Atlas remains 100% offline-safe and respects photographer copyrights). Click any link to view the full photo or open the airframe's Pease dossier.
+            </div>
+          </div>
+        </div>
+        <div class="hangar-grid" id="photo-grid"></div>
+      </div>
     </section>
 
-    <!-- VIEW 3: RUNWAY 16/34, WEATHER & CALLSIGN DECODER -->
+    <!-- VIEW 3: RUNWAY 16/34, GEO APPROACH MAP, WEATHER & CALLSIGN DECODER -->
     <section id="view-airfield" class="hidden">
       <div class="patterns-stack">
-        <!-- Runway 16/34 Schematic & Field-Length + Live Wind Inspector -->
+        <!-- Runway 16/34 Schematic / Geo Approach Map + Live Wind Inspector -->
         <div class="panel">
-          <div class="panel-head">
+          <div class="panel-head" style="gap:10px;">
             <div>
-              <h2 class="panel-title">KPSM Runway 16/34 Operations, Field Length &amp; Wind Overlay</h2>
+              <h2 class="panel-title">KPSM Runway 16/34 Operations, Approach Map &amp; Wind Overlay</h2>
               <div class="panel-sub">Portsmouth International Airport at Pease · 11,321 × 150 ft former SAC bomber runway (100 ft MSL, True 164°/344°)</div>
             </div>
-            <div class="chip-row" id="rwy-quick-aircraft">
-              <button class="btn btn-sm" data-rwy-ac="B744" type="button">747-400F</button>
-              <button class="btn btn-sm" data-rwy-ac="C17" type="button">C-17A</button>
-              <button class="btn btn-sm" data-rwy-ac="A400" type="button">A400M</button>
-              <button class="btn btn-sm" data-rwy-ac="P8" type="button">P-8A</button>
-              <button class="btn btn-sm" data-rwy-ac="PC12" type="button">PC-12 PRO</button>
-              <button class="btn btn-sm" data-rwy-ac="MM24" type="button">Magni M24</button>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+              <div class="seg-group" aria-label="Airfield view mode">
+                <button class="seg-btn active" data-rwy-view="schematic" type="button">Field-Length Schematic</button>
+                <button class="seg-btn" data-rwy-view="geomap" type="button">Geo Approach Map</button>
+              </div>
+              <div class="chip-row" id="rwy-quick-aircraft">
+                <button class="btn btn-sm" data-rwy-ac="B744" type="button">747-400F</button>
+                <button class="btn btn-sm" data-rwy-ac="C17" type="button">C-17A</button>
+                <button class="btn btn-sm" data-rwy-ac="A400" type="button">A400M</button>
+                <button class="btn btn-sm" data-rwy-ac="P8" type="button">P-8A</button>
+                <button class="btn btn-sm" data-rwy-ac="PC12" type="button">PC-12 PRO</button>
+                <button class="btn btn-sm" data-rwy-ac="MM24" type="button">Magni M24</button>
+              </div>
             </div>
           </div>
           <div class="panel-body">
@@ -229,7 +266,7 @@
           <div class="panel-head">
             <div>
               <h2 class="panel-title">Pease Weather Correlation (KPSM ASOS / METAR Observations)</h2>
-              <div class="panel-sub" id="weather-summary-sub">Matched within ±30 min to real hourly KPSM observations; unmatched visits remain blank</div>
+              <div class="panel-sub" id="weather-summary-sub">Matched within ±35 min to real hourly KPSM observations; unmatched visits remain blank</div>
             </div>
             <div class="chip-row">
               <button class="btn btn-sm" data-wx-spotlight="windiest" type="button">Windiest Arrival</button>
@@ -265,9 +302,98 @@
       </div>
     </section>
 
-    <!-- VIEW 4: PATTERNS OVER TIME -->
+    <!-- VIEW 4: PATTERNS & DEEPER INTELLIGENCE -->
     <section id="view-patterns" class="hidden">
       <div class="patterns-stack">
+        <!-- INTEL 1: ORIGIN -> PEASE -> ONWARD CORRIDOR BRIDGE (SANKEY) -->
+        <div class="panel">
+          <div class="panel-head" style="gap:10px;">
+            <div>
+              <h2 class="panel-title">Origin → Pease (KPSM) → Onward Corridor Bridge</h2>
+              <div class="panel-sub" id="sankey-sub">How Pease links European, North Atlantic, and U.S. airfields by operational role — click any node or ribbon to inspect flights</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+              <div class="seg-group" aria-label="Corridor flow grouping">
+                <button class="seg-btn active" data-sankey-mode="regions" type="button">By Region</button>
+                <button class="seg-btn" data-sankey-mode="hubs" type="button">Transatlantic Bases</button>
+              </div>
+              <div class="seg-group" aria-label="Corridor traffic filter">
+                <button class="seg-btn active" data-sankey-filter="all" type="button">All</button>
+                <button class="seg-btn" data-sankey-filter="military" type="button">Military / Gov</button>
+                <button class="seg-btn" data-sankey-filter="transatlantic" type="button">Transatlantic</button>
+                <button class="seg-btn" data-sankey-filter="civil" type="button">Civil / Charter</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="gantt-wrap" id="sankey-svg-wrap"></div>
+            <div id="corridor-drawer" class="corridor-drawer hidden"></div>
+            <div class="corridor-kpi-grid" id="corridor-turnaround-strip"></div>
+          </div>
+        </div>
+
+        <!-- INTEL 2: FLEET & PROGRAM MILESTONE TRACKER -->
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Fleet &amp; Program Milestone Tracker</h2>
+              <div class="panel-sub">Dynamic longitudinal progress across key military, NATO, widebody charter, and delivery fleets seen at Pease — click any tail to open its dossier</div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="milestone-grid" id="fleet-milestones-grid"></div>
+          </div>
+        </div>
+
+        <!-- INTEL 3: ACTIVITY CALENDAR HEATMAP & NEW-VS-RETURNING TAIL DISCOVERY -->
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Activity Calendar Heatmap</h2>
+                <div class="panel-sub">Daily visit density (scales across months as your log grows — click any day to inspect)</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div id="calendar-heatmap-wrap"></div>
+              <div id="calendar-day-detail" class="hidden" style="margin-top:12px;"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">New Tail vs. Returning Tail Discovery</h2>
+                <div class="panel-sub" id="discovery-sub">Tracking first-time airframe sightings vs. repeat returns over time</div>
+              </div>
+            </div>
+            <div class="panel-body gantt-wrap" id="discovery-curve-wrap"></div>
+          </div>
+        </div>
+
+        <!-- INTEL 4: WEATHER FLIGHT-CATEGORY & CROSSWIND EXPOSURE INTELLIGENCE -->
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Crosswind Exposure by Aircraft Class</h2>
+                <div class="panel-sub">Observed KPSM crosswind (kt) against True 164°/344° axis — click any dot to inspect on Runway 16/34</div>
+              </div>
+            </div>
+            <div class="panel-body gantt-wrap" id="crosswind-class-wrap"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Flight Category (VFR/MVFR/IFR) &amp; Seasonal Runway Axis</h2>
+                <div class="panel-sub">Derived strictly from observed KPSM ceilings/visibility &amp; monthly ASOS wind shifts</div>
+              </div>
+            </div>
+            <div class="panel-body" id="wx-intel-wrap"></div>
+          </div>
+        </div>
+
         <!-- Tarmac Gantt & Simultaneous Overlaps -->
         <div class="panel">
           <div class="panel-head">
@@ -355,7 +481,41 @@
       </div>
     </section>
 
-    <!-- VIEW 5: FLIGHT LOG -->
+    <!-- VIEW 5: INTERACTIVE WEEKLY EDITIONS READER -->
+    <section id="view-editions" class="hidden">
+      <div class="patterns-stack">
+        <div class="panel" id="editions-toolbar">
+          <div class="panel-head" style="gap:10px;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+              <span class="panel-title" style="margin-right:4px;">Weekly Dispatches</span>
+              <div class="seg-group" id="editions-selector" aria-label="Select Pease Flight Watch edition"></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="badge" id="edition-kind-badge"></span>
+              <button id="btn-print-edition" class="btn btn-sm" type="button">Print / Save PDF</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title" id="edition-title" style="font-size:20px;"></h2>
+              <div class="panel-sub" id="edition-subtitle"></div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="edition-hero-grid" style="margin-bottom:18px;">
+              <div class="scale-canvas-box" id="edition-minimap-wrap" style="padding:10px;"></div>
+              <div id="edition-meta-wrap" style="display:flex;flex-direction:column;gap:10px;"></div>
+            </div>
+            <article class="edition-article" id="edition-article-wrap"></article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 6: FLIGHT LOG -->
     <section id="view-log" class="hidden">
       <div class="panel">
         <div class="panel-head" style="gap:10px;">
