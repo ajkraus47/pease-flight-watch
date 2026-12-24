@@ -35,13 +35,12 @@ The Pease Flight Watch log records **41 selected visits** during this window acr
 
 ## KPSM weather & Runway 16/34 wind correlation
 
-Matched **40 of 41 visits** to real Portsmouth International at Pease (KPSM) ASOS/METAR observations within ±35 minutes (**1 left blank** where no observation fell inside the tolerance window).
+Matched **41 of 41 visits** to real Portsmouth International at Pease (KPSM) ASOS/METAR observations within ±35 minutes (**0 left blank** where no observation fell inside the tolerance window).
 
-- **Wind-favored runway axis (computed from KPSM ASOS vs. True 164°/344°, calm < 3 kt):** Runway 34 favored **27**, Runway 16 favored **6**, Calm/Light **7**. *(Computed wind preference only; actual ATC runway assignment is unconfirmed unless documented in source records.)*
+- **Wind-favored runway axis (computed from KPSM ASOS vs. True 164°/344°, calm < 3 kt):** Runway 34 favored **27**, Runway 16 favored **7**, Calm/Light **7**. *(Computed wind preference only; actual ATC runway assignment is unconfirmed unless documented in source records.)*
 - **Coldest arrival/event:** **27.1°F** — `10-0218` (Boeing C-17A Globemaster III) at Dec 23, 12:38 a.m. ET (KPSM obs 2026-12-23 00:55 ET, ±17 min).
-- **Warmest arrival/event:** **47.1°F** — `94-0067` (Boeing C-17A Globemaster III) at Dec 23, 2:19 p.m. ET (KPSM obs 2026-12-23 13:55 ET, ±24 min).
+- **Warmest arrival/event:** **47.5°F** — `N179SA` (Cessna 208B Grand Caravan) at Dec 23, 4:08 p.m. ET (KPSM obs 2026-12-23 15:55 ET, ±13 min).
 - **Windiest arrival/event:** **14.8 kt from W**, crosswind 14.2 kt — `02-1101` (Boeing C-17A Globemaster III) at Dec 21, 3:05 p.m. ET; `C-GZYX` (Dassault Falcon 20F) at Dec 21, 3:12 p.m. ET (KPSM obs 2026-12-21 14:55 ET).
-- **Unmatched weather (intentionally blank):** `N179SA` (2026-12-23 16:08 ET).
 
 ## Research & provenance notes
 
@@ -53,7 +52,7 @@ Matched **40 of 41 visits** to real Portsmouth International at Pease (KPSM) ASO
 
 | First Event (ET) | Tail | Type | Operator | Callsign | Route (Origin → Next) | KPSM Weather (±35m) |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-23 16:08 | `N179SA` | `C208` | Priority Air Charter | `PRY2` | Ohio (departure airfield disputed) → — | — |
+| 2026-12-23 16:08 | `N179SA` | `C208` | Priority Air Charter | `PRY2` | Ohio (departure airfield disputed) → — | 47.5°F, 6.0kt (Rwy 16) |
 | 2026-12-23 14:19 | `94-0067` | `C17` | U.S. Air Force | `RCH5076` | Naval Station Rota, Spain (ROZ / LERT) → — | 47.1°F, 8.7kt (Rwy 16) |
 | 2026-12-23 10:52 | `168764` | `P8` | U.S. Navy | `168764` | Naval Air Station Jacksonville, FL (NIP / KNIP) → Naval Air Station Jacksonville, FL (NIP / KNIP) | 36.1°F, 0.0kt (Calm) |
 | 2026-12-23 10:22 | `20-1949` | `GLF5` | U.S. Air Force | `VENUS41` | Joint Base Andrews, MD (ADW / KADW) → Joint Base Andrews, MD (ADW / KADW) | 34.3°F, 2.6kt (Calm) |
